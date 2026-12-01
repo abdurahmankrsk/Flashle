@@ -224,7 +224,7 @@ describe('Daily Puzzle Determinism & Archive Mode', () => {
     expect(past.character.name.length).toBeGreaterThan(0);
   });
 
-  it('pins Days 46 through 54 canonically in historical mappings', () => {
+  it('pins Days 46 through 55 canonically in historical mappings', () => {
     expect(HISTORICAL_DAILY_CHARACTERS[46]).toBe('hunter-zolomon');
     const puzzle46 = getDailyCharacter(new Date('2026-11-22T12:00:00Z'));
     expect(puzzle46.dayNumber).toBe(46);
@@ -269,6 +269,11 @@ describe('Daily Puzzle Determinism & Archive Mode', () => {
     const puzzle54 = getDailyCharacter(new Date('2026-11-30T12:00:00Z'));
     expect(puzzle54.dayNumber).toBe(54);
     expect(puzzle54.character.id).toBe('deon-owens');
+
+    expect(HISTORICAL_DAILY_CHARACTERS[55]).toBe('nora-allen-speed-force');
+    const puzzle55 = getDailyCharacter(new Date('2026-12-01T12:00:00Z'));
+    expect(puzzle55.dayNumber).toBe(55);
+    expect(puzzle55.character.id).toBe('nora-allen-speed-force');
   });
 
   it('generates reverse chronological historical puzzle list up to current date', () => {
