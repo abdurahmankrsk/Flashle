@@ -142,6 +142,7 @@ export const HISTORICAL_DAILY_CHARACTERS: Record<number, string> = {
   53: 'mark-blaine',
   54: 'deon-owens',
   55: 'nora-allen-speed-force',
+  56: 'rag-doll',
 };
 
 export function getDailyCharacter(date: Date = new Date()): {
