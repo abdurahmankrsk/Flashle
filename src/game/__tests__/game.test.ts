@@ -224,7 +224,7 @@ describe('Daily Puzzle Determinism & Archive Mode', () => {
     expect(past.character.name.length).toBeGreaterThan(0);
   });
 
-  it('pins Days 46 through 56 canonically in historical mappings', () => {
+  it('pins Days 46 through 57 canonically in historical mappings', () => {
     expect(HISTORICAL_DAILY_CHARACTERS[46]).toBe('hunter-zolomon');
     const puzzle46 = getDailyCharacter(new Date('2026-11-22T12:00:00Z'));
     expect(puzzle46.dayNumber).toBe(46);
@@ -279,6 +279,11 @@ describe('Daily Puzzle Determinism & Archive Mode', () => {
     const puzzle56 = getDailyCharacter(new Date('2026-12-02T12:00:00Z'));
     expect(puzzle56.dayNumber).toBe(56);
     expect(puzzle56.character.id).toBe('rag-doll');
+
+    expect(HISTORICAL_DAILY_CHARACTERS[57]).toBe('killer-frost');
+    const puzzle57 = getDailyCharacter(new Date('2026-12-03T12:00:00Z'));
+    expect(puzzle57.dayNumber).toBe(57);
+    expect(puzzle57.character.id).toBe('killer-frost');
   });
 
   it('generates reverse chronological historical puzzle list up to current date', () => {
