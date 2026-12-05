@@ -1,3 +1,5 @@
+import { getDailyCharacterForDate } from './daily';
+
 export interface DailyGameState {
   date: string;
   dayNumber: number;
@@ -319,19 +321,21 @@ export function restoreStreak(
   const yesterdayStr = yesterday.toISOString().split('T')[0];
 
   // Guarantee yesterday is recorded as won in archive so streak continuity is guaranteed
+  const yesterdayInfo = getDailyCharacterForDate(yesterdayStr);
   saveArchiveState({
     date: yesterdayStr,
-    dayNumber: 1,
-    guesses: ['barry-allen'],
+    dayNumber: yesterdayInfo.dayNumber,
+    guesses: [yesterdayInfo.character.id],
     status: 'won',
     completedAt: new Date().toISOString(),
   });
 
   if (isTodayWon) {
+    const todayInfo = getDailyCharacterForDate(todayDateString);
     saveArchiveState({
       date: todayDateString,
-      dayNumber: 1,
-      guesses: ['barry-allen'],
+      dayNumber: todayInfo.dayNumber,
+      guesses: [todayInfo.character.id],
       status: 'won',
       completedAt: new Date().toISOString(),
     });
