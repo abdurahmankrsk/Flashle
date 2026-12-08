@@ -144,6 +144,11 @@ export const HISTORICAL_DAILY_CHARACTERS: Record<number, string> = {
   55: 'nora-allen-speed-force',
   56: 'rag-doll',
   57: 'killer-frost',
+  58: 'ryan-wilder',
+  59: 'jay-garrick',
+  60: 'sue-dearbon',
+  61: 'kamilla-hwang',
+  62: 'joe-west',
 };
 
 export function getDailyCharacter(date: Date = new Date()): {
