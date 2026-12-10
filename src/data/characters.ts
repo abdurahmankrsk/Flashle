@@ -557,7 +557,7 @@ export const CHARACTERS: FlashCharacter[] = [
     aliases: ["Professor Stein", "Firestorm"],
     actor: "Victor Garber",
     gender: "Male",
-    species: "Human",
+    species: "Metahuman",
     alignment: "Hero",
     power: "None",
     speedster: false,
