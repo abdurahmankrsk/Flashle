@@ -140,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
 
-          <div className="mt-1 flex items-center justify-center gap-2.5 whitespace-nowrap font-body text-xs font-semibold sm:mt-1.5 sm:gap-3">
+          <div className="mt-1 flex items-center justify-center gap-2.5 whitespace-nowrap font-body text-[13px] font-semibold sm:mt-1.5 sm:gap-3 sm:text-sm">
             <span className="uppercase tracking-wide text-gray-300">
               {activeMode === 'daily'
                 ? `Daily #${formattedDay}`
@@ -148,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? `Archive #${formattedDay} (${archiveDateString || ''})`
                   : 'Practice'}
             </span>
-            <span className={`rounded border px-[7px] py-[3px] text-[10px] leading-none uppercase tracking-wide ${difficultyTint[displayedDifficulty]}`}>
+            <span className={`rounded border px-2 py-1 text-[11px] leading-none uppercase tracking-wide ${difficultyTint[displayedDifficulty]}`}>
               {displayedDifficulty}
             </span>
             <button
@@ -158,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label={`View streak statistics. Daily streak: ${streakLabel}`}
               className="inline-flex items-center gap-1 rounded-sm font-semibold text-amber-200 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 cursor-pointer"
             >
-              <Flame aria-hidden="true" className="size-3.5 shrink-0 text-amber-400 sm:size-4" />
+              <Flame aria-hidden="true" className="size-4 shrink-0 text-amber-400 sm:size-[17px]" />
               {streakLabel}
             </button>
           </div>
