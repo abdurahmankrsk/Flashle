@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useLayoutEffect } from 'react';
 import { Search } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
 import type { FlashCharacter } from '../types/character';
@@ -27,20 +27,16 @@ export const GuessInput: React.FC<GuessInputProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const isSubmittingRef = useRef(false);
 
-  // Close suggestions when clicking or tapping outside
+  // An outside tap can dismiss the mobile keyboard while keeping the matches available.
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' && !containerRef.current?.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, []);
 
   // Filter candidates using smart ranked search
@@ -51,6 +47,39 @@ export const GuessInput: React.FC<GuessInputProps> = ({
   const filteredCharacters = useMemo(() => {
     return searchResults.map((r) => r.character);
   }, [searchResults]);
+
+  const showSuggestions = isOpen && filteredCharacters.length > 0 && !disabled && !isWon;
+
+  useLayoutEffect(() => {
+    const anchor = containerRef.current;
+    const list = listRef.current;
+    if (!showSuggestions || !anchor || !list) return;
+
+    const viewport = window.visualViewport;
+    const updatePlacement = () => {
+      const rect = anchor.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      // Leave room for the dropdown gap and the edge of the visible viewport.
+      const below = viewportBottom - rect.bottom - 14;
+      const above = rect.top - viewportTop - 14;
+      const openAbove = below < Math.min(list.scrollHeight, 160) && above > below;
+      list.dataset.placement = openAbove ? 'above' : 'below';
+      list.style.setProperty('--suggestion-space', `${Math.max(0, openAbove ? above : below)}px`);
+    };
+
+    updatePlacement();
+    viewport?.addEventListener('resize', updatePlacement);
+    viewport?.addEventListener('scroll', updatePlacement);
+    window.addEventListener('resize', updatePlacement);
+    window.addEventListener('scroll', updatePlacement, { passive: true });
+    return () => {
+      viewport?.removeEventListener('resize', updatePlacement);
+      viewport?.removeEventListener('scroll', updatePlacement);
+      window.removeEventListener('resize', updatePlacement);
+      window.removeEventListener('scroll', updatePlacement);
+    };
+  }, [showSuggestions, searchResults]);
 
   // Handle keyboard events
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -114,11 +143,11 @@ export const GuessInput: React.FC<GuessInputProps> = ({
                 key={i}
                 className={`w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-[3px] transition-all duration-300 ${
                   isWinningDot
-                    ? 'bg-[#15803d] border border-[#22c55e] shadow-[0_0_8px_rgba(34,197,94,0.7)]'
+                    ? 'game-tile-correct border'
                     : isFilled
-                    ? 'bg-[#dc2626] border border-[#ef4444] shadow-[0_0_6px_rgba(220,38,38,0.5)]'
+                    ? 'game-tile-incorrect border'
                     : isCurrent
-                    ? 'bg-[#fbbf24] border border-[#fef08a] shadow-[0_0_6px_rgba(251,191,36,0.6)]'
+                    ? 'game-tile-partial border'
                     : 'bg-[#181a26] border border-[#2b3046]'
                 }`}
               />
@@ -148,10 +177,10 @@ export const GuessInput: React.FC<GuessInputProps> = ({
             role="combobox"
             aria-label="Search character by name, alias, or actor"
             aria-autocomplete="list"
-            aria-expanded={isOpen && filteredCharacters.length > 0 && !disabled}
+            aria-expanded={showSuggestions}
             aria-controls="character-suggestions-list"
             aria-activedescendant={
-              isOpen && filteredCharacters[selectedIndex]
+              showSuggestions && filteredCharacters[selectedIndex]
                 ? `character-option-${filteredCharacters[selectedIndex].id}`
                 : undefined
             }
@@ -194,14 +223,13 @@ export const GuessInput: React.FC<GuessInputProps> = ({
         </div>
 
         {/* Autocomplete Dropdown with clear readable layout */}
-        {isOpen && filteredCharacters.length > 0 && !disabled && !isWon && (
+        {showSuggestions && (
           <ul
             ref={listRef}
             id="character-suggestions-list"
             role="listbox"
             aria-label="Character suggestions"
-            className="absolute left-0 right-0 top-full mt-1.5 bg-[#0e101a] border-2 border-[#2b3046] rounded-[6px] shadow-2xl overflow-hidden z-50 max-h-[60vh] sm:max-h-80 overflow-y-auto custom-scrollbar divide-y divide-[#1b1e2c]"
-            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="absolute left-0 right-0 top-full mt-1.5 data-[placement=above]:top-auto data-[placement=above]:bottom-full data-[placement=above]:mt-0 data-[placement=above]:mb-1.5 bg-[#0e101a] border-2 border-[#2b3046] rounded-[6px] shadow-2xl z-50 max-h-[min(60dvh,var(--suggestion-space))] sm:max-h-[min(20rem,var(--suggestion-space))] overflow-x-hidden overflow-y-auto overscroll-y-contain custom-scrollbar divide-y divide-[#1b1e2c]"
           >
             {searchResults.map((match, index) => {
               const char = match.character;

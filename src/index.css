@@ -18,18 +18,16 @@
     --border-card: #272d42;
     --border-accent: #374266;
 
-    /* Match feedback state tokens with verified WCAG AA contrast */
-    --tile-correct-bg: #15803d;
-    --tile-correct-border: #22c55e;
-    --tile-correct-text: #ffffff;
-
-    --tile-partial-bg: #eab308;
-    --tile-partial-border: #fde047;
-    --tile-partial-text: #09090b;
-
-    --tile-incorrect-bg: #991b1b;
-    --tile-incorrect-border: #ef4444;
-    --tile-incorrect-text: #ffffff;
+    /* Match feedback */
+    --tile-correct-bg: #09472b;
+    --tile-correct-border: #32885a;
+    --tile-correct-symbol: #6ae29c;
+    --tile-partial-bg: #503c0b;
+    --tile-partial-border: #957128;
+    --tile-partial-symbol: #f9cb60;
+    --tile-incorrect-bg: #531425;
+    --tile-incorrect-border: #a64b55;
+    --tile-incorrect-symbol: #f17d85;
   }
 
   body {
@@ -111,6 +109,11 @@
 }
 
 /* Satisfying, deliberate 3D Flip Animation */
+@keyframes how-to-play-enter {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 @keyframes flipTileIn {
   0% {
     transform: perspective(600px) rotateX(90deg);
@@ -161,27 +164,171 @@
   }
 }
 
-/* Tactile game tile surfaces */
-.game-tile {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-
+/* Shared gameplay and tutorial clue styles */
 .game-tile-correct {
-  background: var(--tile-correct-bg);
-  border-color: var(--tile-correct-border);
-  color: var(--tile-correct-text);
+  --clue-bg: var(--tile-correct-bg);
+  --clue-border: var(--tile-correct-border);
+  --clue-symbol: var(--tile-correct-symbol);
 }
-
 .game-tile-partial {
-  background: var(--tile-partial-bg);
-  border-color: var(--tile-partial-border);
-  color: var(--tile-partial-text);
+  --clue-bg: var(--tile-partial-bg);
+  --clue-border: var(--tile-partial-border);
+  --clue-symbol: var(--tile-partial-symbol);
+}
+.game-tile-incorrect {
+  --clue-bg: var(--tile-incorrect-bg);
+  --clue-border: var(--tile-incorrect-border);
+  --clue-symbol: var(--tile-incorrect-symbol);
+}
+:is(.game-tile-correct, .game-tile-partial, .game-tile-incorrect) {
+  background: linear-gradient(#ffffff06, transparent 55%), var(--clue-bg);
+  border-color: var(--clue-border);
+  color: #f5f4f7;
 }
 
-.game-tile-incorrect {
-  background: var(--tile-incorrect-bg);
-  border-color: var(--tile-incorrect-border);
-  color: var(--tile-incorrect-text);
+.match-symbol { color: var(--clue-symbol); }
+
+.clue-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-width: 1px;
+  border-radius: 7px;
+  padding: 5px;
+  text-align: center;
+  box-shadow: inset 0 1px #ffffff12;
+}
+.clue-tile-square {
+  align-self: start;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1;
+}
+.clue-tile-square:not(.clue-tile-long) .clue-tile-value { font-size: clamp(.875rem, 1.2vw, 1rem); }
+.clue-tile-compact { min-height: 48px; padding-top: 13px; }
+
+.clue-match-icon {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 13px;
+  height: 13px;
+}
+.clue-tile-value {
+  padding-inline: 2px;
+  min-width: 0;
+  font-size: clamp(.8125rem, 1.1vw, .9375rem);
+  font-weight: 600;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+.clue-tile-compact .clue-tile-value { font-size: .8125rem; }
+.clue-tile-long { padding: 15px 3px 4px; }
+.clue-tile-long .clue-tile-value { padding-inline: 0; font-size: .78125rem; line-height: 1.07; }
+.clue-season-arrow {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: -.15em;
+  width: 14px;
+  height: 14px;
+  color: #ffe1a1;
+}
+
+.guess-history {
+  width: 100%;
+  max-width: 66rem;
+  min-width: 0;
+  margin-block: .75rem 1rem;
+}
+
+.guess-grid-scroll {
+  overflow-x: auto;
+}
+.guess-grid-scroll:focus-visible { outline: 2px solid #f9cb60; outline-offset: -2px; }
+.guess-square-table { min-width: 56rem; }
+
+.guess-square-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: .4rem;
+}
+
+.guess-square-headings {
+  margin-bottom: .625rem;
+  padding-block: .45rem;
+  border-bottom: 1px solid #ffffff35;
+  color: #f5f4f7;
+  font-size: clamp(.8125rem, 1.1vw, .9375rem);
+  font-weight: 700;
+  letter-spacing: .035em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.guess-square-data { margin-bottom: .4rem; }
+
+.guess-square-portrait {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid #41495e;
+  border-radius: 7px;
+  background: #111521;
+}
+.guess-square-photo { position: absolute; inset: 0; }
+.guess-square-photo .guess-square-avatar {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.guess-square-avatar img { object-position: center 22%; }
+.guess-square-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  padding: 1.35rem .25rem .35rem;
+  background: linear-gradient(transparent, #080b13ec 52%, #080b13);
+  color: white;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.guess-square-caption > * {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.guess-square-caption small {
+  -webkit-line-clamp: 1;
+  margin-top: .15rem;
+  color: #e6cca5;
+  font-size: .75rem;
+  font-weight: 500;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .guess-square-avatar img { transition: transform 170ms ease-out; }
+  .guess-square-portrait:hover img { transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guess-square-data .tile-flip { animation: square-clue-reveal 200ms ease-out both; }
+  .guess-square-data > :nth-child(2) { --square-delay: 45ms; }
+  .guess-square-data > :nth-child(3) { --square-delay: 90ms; }
+  .guess-square-data > :nth-child(4) { --square-delay: 135ms; }
+  .guess-square-data > :nth-child(5) { --square-delay: 180ms; }
+  .guess-square-data > :nth-child(6) { --square-delay: 225ms; }
+  .guess-square-data > :nth-child(7) { --square-delay: 270ms; }
+  .guess-square-data > :nth-child(8) { --square-delay: 315ms; }
+  .guess-square-data .tile-flip { animation-delay: var(--square-delay, 0ms); }
+}
+
+@keyframes square-clue-reveal {
+  from { opacity: 0; transform: translateY(3px) scale(.98); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Custom Scrollbar for smooth horizontal table scroll */

@@ -1,6 +1,7 @@
-import React from 'react';
-import { X } from 'lucide-react';
-import { FlashEmblem } from './FlashEmblem';
+import { ArrowDown, ArrowUp, Check, Lightbulb, Minus, X, Zap } from 'lucide-react';
+import { AttributeTile } from './AttributeTile';
+import { CHARACTERS } from '../data/characters';
+import { compareGuess } from '../game/comparator';
 import { useModalAccessibility } from '../utils/useModalAccessibility';
 
 interface HowToPlayModalProps {
@@ -8,121 +9,124 @@ interface HowToPlayModalProps {
   onClose: () => void;
 }
 
-export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose }) => {
+const clueGuide = [
+  { status: 'correct', title: 'Green — Exact match', description: 'This attribute matches the mystery character.', Icon: Check },
+  { status: 'partial', title: 'Yellow — Partial match', description: 'This attribute is similar or partially correct. Examples include a shared team, related powers, alignments or species, and debuts one season apart.', Icon: Minus },
+  { status: 'incorrect', title: 'Red — No match', description: 'This attribute does not match the mystery character.', Icon: X },
+];
+
+const wally = CHARACTERS.find((character) => character.id === 'wally-west')!;
+const savitar = CHARACTERS.find((character) => character.id === 'savitar')!;
+const example = compareGuess(wally, savitar);
+const exampleClues = [
+  { label: 'Gender', comparison: example.gender },
+  { label: 'Power', comparison: example.power },
+  { label: 'Debut', comparison: { ...example.firstSeason, value: `S${wally.firstSeason}` } },
+  { label: 'Alignment', comparison: example.alignment },
+];
+
+export function HowToPlayModal({ isOpen, onClose }: HowToPlayModalProps) {
   const modalRef = useModalAccessibility(isOpen, onClose);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-2.5">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="how-to-play-title"
         tabIndex={-1}
-        className="relative w-full max-w-lg bg-[#0d0f18] border-2 border-[#2c3349] rounded-[8px] p-5 sm:p-7 shadow-2xl text-white overflow-hidden max-h-[92vh] overflow-y-auto custom-scrollbar focus:outline-none"
+        className="relative max-h-[calc(100dvh-1.25rem)] w-full max-w-[36rem] overflow-y-auto overscroll-contain rounded-2xl border border-[#2c3349] bg-[#0d0f18] p-4 text-sm leading-snug text-zinc-100 font-normal custom-scrollbar motion-safe:animate-[how-to-play-enter_220ms_ease-out] sm:p-6"
       >
-        {/* Close Button with >= 44x44px touch target */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 text-gray-400 hover:text-white min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-[#1b1f2e] transition-colors cursor-pointer"
           aria-label="Close dialog"
+          className="absolute right-2 top-2 grid size-11 cursor-pointer place-items-center rounded-lg text-slate-400 outline-none hover:bg-white/7 hover:text-white focus-visible:ring-1 focus-visible:ring-slate-400 motion-safe:transition-colors sm:right-3 sm:top-3"
         >
-          <X className="w-5 h-5" />
+          <X aria-hidden="true" className="size-5" />
         </button>
 
-        {/* Title */}
-        <div className="flex items-center gap-2.5 mb-3">
-          <FlashEmblem size={28} variant="emblem" />
-          <h2 id="how-to-play-title" className="font-heading text-2xl sm:text-3xl uppercase italic tracking-wider">
-            How to Play <span className="text-[#ef4444]">Flashle</span>
-          </h2>
-        </div>
+        <header className="pr-8">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Zap aria-hidden="true" className="size-6 shrink-0 fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_#fbbf2466] sm:size-7" />
+            <h2 id="how-to-play-title" className="font-heading text-[1.75rem] leading-none tracking-wide italic sm:text-4xl">
+              HOW TO PLAY <span className="text-red-400">FLASHLE</span>
+            </h2>
+          </div>
+          <p className="mt-1 text-slate-300">The ultimate Flash character guessing game.</p>
+        </header>
 
-        <p className="font-body text-xs sm:text-sm text-gray-300 mb-4 leading-relaxed">
-          Identify the mystery character from <strong>The CW's The Flash (2014–2023)</strong> in <strong>8 attempts</strong>.
-          Every guess unlocks attribute clues comparing your character to the secret character.
+        <p className="mt-2.5 text-slate-300">
+          Guess the mystery character from The CW's <cite>The Flash</cite> (2014–2023) in <strong className="font-bold text-white">8 attempts</strong>. Each guess reveals clues that bring you closer to the correct answer.
         </p>
 
-        {/* Indicators guide */}
-        <div className="space-y-2.5 mb-5">
-          <h3 className="font-tech text-xs uppercase font-bold text-gray-400 tracking-wider">
-            Attribute Indicators
-          </h3>
-
-          <div className="flex items-start gap-3 bg-[#111420] p-2.5 rounded-[6px] border border-[#23293d]">
-            <span className="w-8 h-8 rounded-[4px] bg-[#15803d] border-2 border-[#22c55e] flex items-center justify-center text-sm font-bold shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.7)] text-white">
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟩</span>
-            </span>
-            <div>
-              <h4 className="font-tech text-xs sm:text-sm font-bold uppercase tracking-wider text-white">Green (Exact Match)</h4>
-              <p className="font-body text-xs text-gray-400">
-                The attribute exactly matches the mystery character.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 bg-[#111420] p-2.5 rounded-[6px] border border-[#23293d]">
-            <span className="w-8 h-8 rounded-[4px] bg-[#eab308] border-2 border-[#fde047] flex items-center justify-center text-sm font-bold shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.7)] text-zinc-950 font-black">
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟨</span>
-            </span>
-            <div>
-              <h4 className="font-tech text-xs sm:text-sm font-bold uppercase tracking-wider text-white">Yellow (Partial Match / Close)</h4>
-              <p className="font-body text-xs text-gray-400">
-                Shared team (e.g. Team Flash), related power category, related alignment, or debut season is off by only <strong>1 season</strong>.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 bg-[#111420] p-2.5 rounded-[6px] border border-[#23293d]">
-            <span className="w-8 h-8 rounded-[4px] bg-[#991b1b] border-2 border-[#ef4444] flex items-center justify-center text-sm font-bold shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.7)] text-white">
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟥</span>
-            </span>
-            <div>
-              <h4 className="font-tech text-xs sm:text-sm font-bold uppercase tracking-wider text-white">Red (No Match)</h4>
-              <p className="font-body text-xs text-gray-400">
-                There is no overlap or relationship with the secret character.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Example */}
-        <div className="bg-[#11131e] p-3 rounded-[6px] border border-[#23283a] mb-5">
-          <span className="font-tech text-[10px] uppercase font-bold text-gray-400 block mb-1.5 tracking-wider">
-            Example Guess: Wally West
-          </span>
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center text-xs font-tech font-bold uppercase">
-            <div className="p-1.5 rounded-[4px] bg-[#15803d] border-2 border-[#22c55e] text-white shadow-[0_2px_6px_rgba(0,0,0,0.6)] flex items-center justify-center gap-1">
-              <span>Male</span>
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟩</span>
-            </div>
-            <div className="p-1.5 rounded-[4px] bg-[#15803d] border-2 border-[#22c55e] text-white shadow-[0_2px_6px_rgba(0,0,0,0.6)] flex items-center justify-center gap-1">
-              <span>Super Speed</span>
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟩</span>
-            </div>
-            <div className="p-1.5 rounded-[4px] bg-[#ca8a04] border-2 border-[#facc15] text-white shadow-[0_2px_6px_rgba(0,0,0,0.6)] flex items-center justify-center gap-1">
-              <span>S2</span>
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟨</span>
-            </div>
-            <div className="p-1.5 rounded-[4px] bg-[#991b1b] border-2 border-[#ef4444] text-white shadow-[0_2px_6px_rgba(0,0,0,0.6)] flex items-center justify-center gap-1">
-              <span>Villain</span>
-              <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">🟥</span>
-            </div>
-          </div>
-          <p className="font-body text-[11px] text-gray-400 mt-2">
-            In this example, the secret character is a male with Super Speed who debuted near Season 2 and is not a villain!
+        <section aria-labelledby="clue-guide-title" className="mt-3 border-t border-[#252b3b] pt-2.5">
+          <h3 id="clue-guide-title" className="font-heading text-xl leading-none tracking-wide italic">UNDERSTANDING YOUR CLUES</h3>
+          <ul className="mt-2 space-y-2">
+            {clueGuide.map(({ status, title, description, Icon }) => (
+              <li key={status} className="flex items-start gap-3">
+                <span className={`grid size-8 shrink-0 place-items-center rounded-lg border game-tile-${status}`}>
+                  <Icon aria-hidden="true" className="match-symbol size-4" strokeWidth={3} />
+                </span>
+                <div>
+                  <p className="font-bold text-white">{title}</p>
+                  <p className="text-slate-300">{description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-300">
+            <span className="font-bold text-slate-200">Debut arrows</span>
+            <span className="inline-flex items-center gap-1"><ArrowUp aria-hidden="true" className="size-3.5 text-amber-300" /> Later season</span>
+            <span className="inline-flex items-center gap-1"><ArrowDown aria-hidden="true" className="size-3.5 text-amber-300" /> Earlier season</span>
           </p>
-        </div>
+        </section>
 
-        <button
-          onClick={onClose}
-          className="w-full py-2.5 bg-[#dc2626] hover:bg-[#ef4444] text-white font-tech font-bold rounded-[4px] transition-transform active:scale-95 uppercase tracking-wider text-sm shadow-md cursor-pointer"
-        >
-          Got it, let's play!
-        </button>
+        <section aria-label="Example guess" className="mt-3 border-t border-[#252b3b] pt-2.5">
+          <div className="rounded-xl border border-[#252b3b] bg-[#111521] p-2.5 sm:p-3">
+            <div className="mb-2 flex items-center gap-2.5">
+              <img src={`/characters/${wally.id}.jpg`} alt="" width="40" height="40" className="size-10 shrink-0 rounded-lg object-cover object-[center_20%]" />
+              <div className="min-w-0">
+                <p className="text-base leading-tight font-bold text-white">{wally.name}</p>
+                <p className="text-slate-300">{wally.aliases[0]}</p>
+              </div>
+              <span className="ml-auto shrink-0 text-xs font-bold text-slate-300 tabular-nums">Guess 1/8</span>
+            </div>
+            <div role="table" aria-label="Wally West’s example clues">
+              <div role="row" className="mb-1 grid grid-cols-4 gap-1 text-center text-xs font-semibold text-slate-300 sm:gap-2">
+                {exampleClues.map(({ label }) => <div role="columnheader" key={label}>{label}</div>)}
+              </div>
+              <div role="row" className="grid grid-cols-4 gap-1 sm:gap-2">
+                {exampleClues.map(({ label, comparison }, index) => (
+                  <AttributeTile key={label} comparison={comparison} delayIndex={index} isNew compact />
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="mt-2.5 text-slate-300">
+            The mystery character is a male speedster who debuted in Season 3 but is not a hero.
+          </p>
+        </section>
+
+        <footer className="mt-3 border-t border-[#252b3b] pt-2.5">
+          <p className="flex items-center gap-2 text-slate-300">
+            <Lightbulb aria-hidden="true" className="size-4 shrink-0 text-amber-300" />
+            Use your previous guesses to narrow down your options.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-2.5 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-base font-bold tracking-wide text-white outline-none hover:bg-red-600 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0f18] motion-safe:transition motion-safe:active:scale-[0.985]"
+          >
+            <Zap aria-hidden="true" className="size-4 fill-current" />
+            LET'S PLAY!
+          </button>
+          <p className="mt-2 text-center text-xs text-slate-400">Think fast. Guess faster.</p>
+        </footer>
       </div>
     </div>
   );
-};
+}

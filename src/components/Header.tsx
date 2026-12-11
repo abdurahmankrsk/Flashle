@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Past Daily Puzzles Archive"
             className={`min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-lg border backdrop-blur-md transition-colors shadow-sm cursor-pointer gap-1 ${
               activeMode === 'archive'
-                ? 'bg-[#dc2626] border-[#ef4444] text-white'
+                ? 'game-tile-incorrect'
                 : 'bg-[#0d101a]/85 border-white/10 text-gray-300 hover:text-white hover:border-red-500/50'
             }`}
             aria-label="Puzzle Archive"
@@ -143,13 +143,13 @@ export const Header: React.FC<HeaderProps> = ({
               <span
                 className={`font-tech text-[10px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded border tracking-wide ${
                   practiceDifficulty === 'Easy'
-                    ? 'bg-emerald-950/80 text-emerald-400 border-emerald-500/40'
+                    ? 'game-tile-correct match-symbol'
                     : practiceDifficulty === 'Medium'
-                    ? 'bg-amber-950/80 text-amber-400 border-amber-500/40'
+                    ? 'game-tile-partial match-symbol'
                     : practiceDifficulty === 'Hard'
-                    ? 'bg-red-950/80 text-red-400 border-red-500/40'
+                    ? 'game-tile-incorrect match-symbol'
                     : practiceDifficulty === 'Very Hard'
-                    ? 'bg-purple-950/80 text-purple-300 border-purple-500/40'
+                    ? 'bg-[#362442] text-[#d5ade9] border-[#715080]'
                     : 'bg-[#181d2e] text-gray-300 border-[#2d3652]'
                 }`}
               >
@@ -159,12 +159,12 @@ export const Header: React.FC<HeaderProps> = ({
               <span
                 className={`font-tech text-[10px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded border tracking-wide ${
                   difficulty === 'Easy'
-                    ? 'bg-emerald-950/80 text-emerald-400 border-emerald-500/40'
+                    ? 'game-tile-correct match-symbol'
                     : difficulty === 'Medium'
-                    ? 'bg-amber-950/80 text-amber-400 border-amber-500/40'
+                    ? 'game-tile-partial match-symbol'
                     : difficulty === 'Hard'
-                    ? 'bg-red-950/80 text-red-400 border-red-500/40'
-                    : 'bg-purple-950/80 text-purple-300 border-purple-500/40'
+                    ? 'game-tile-incorrect match-symbol'
+                    : 'bg-[#362442] text-[#d5ade9] border-[#715080]'
                 }`}
               >
                 {difficulty}
@@ -174,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenStats}
               title={`Daily Streak: ${streak} day${streak === 1 ? '' : 's'}. Click to view statistics.`}
-              className="flex items-center gap-1.5 font-tech text-[10px] sm:text-xs font-bold uppercase px-2.5 py-1 rounded border bg-amber-950/70 border-amber-500/40 text-amber-300 hover:bg-amber-900/60 hover:border-amber-400 transition-colors cursor-pointer shadow-sm min-h-[36px]"
+              className="flex items-center gap-1.5 font-tech text-[10px] sm:text-xs font-bold uppercase px-2.5 py-1 rounded border game-tile-partial match-symbol hover:brightness-110 transition-[filter] cursor-pointer min-h-[36px]"
               aria-label="View streak statistics"
             >
               <span className="text-amber-400 text-xs">🔥</span>
@@ -195,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onToggleMode('daily')}
             className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all select-none cursor-pointer flex items-center justify-center ${
               activeMode === 'daily'
-                ? 'bg-[#dc2626] text-white shadow-sm'
+                ? 'game-tile-incorrect ring-1 ring-inset ring-[var(--tile-incorrect-border)]'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
           >
@@ -207,7 +207,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onToggleMode('practice')}
             className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all select-none cursor-pointer flex items-center justify-center ${
               activeMode === 'practice'
-                ? 'bg-[#dc2626] text-white shadow-sm'
+                ? 'game-tile-incorrect ring-1 ring-inset ring-[var(--tile-incorrect-border)]'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
           >
@@ -219,7 +219,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onOpenArchive}
             className={`min-h-[44px] px-3 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all select-none cursor-pointer flex items-center justify-center ${
               activeMode === 'archive'
-                ? 'bg-[#dc2626] text-white shadow-sm'
+                ? 'game-tile-incorrect ring-1 ring-inset ring-[var(--tile-incorrect-border)]'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
           >
