@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, BarChart3, Calendar } from 'lucide-react';
+import { HelpCircle, BarChart3, Calendar, Flame } from 'lucide-react';
 import { FlashEmblem } from './FlashEmblem';
 import { formatDayNumber } from '../game/daily';
 import type { Difficulty } from '../types/character';
@@ -19,6 +19,14 @@ interface HeaderProps {
   onToggleMode: (mode: ActiveGameMode) => void;
 }
 
+const difficultyTint = {
+  Easy: 'border-[#32885a]/55 bg-[#09472b]/45 text-[#80e5aa]',
+  Medium: 'border-[#957128]/55 bg-[#503c0b]/45 text-[#f9cb60]',
+  Hard: 'border-[#a64b55]/55 bg-[#531425]/45 text-[#fa939a]',
+  'Very Hard': 'border-[#715080]/65 bg-[#362442]/55 text-[#d5ade9]',
+  All: 'border-[#46516b]/65 bg-[#181d2e]/70 text-gray-300',
+};
+
 export const Header: React.FC<HeaderProps> = ({
   dayNumber,
   difficulty,
@@ -32,6 +40,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMode,
 }) => {
   const formattedDay = formatDayNumber(dayNumber);
+  const displayedDifficulty = activeMode === 'practice' ? practiceDifficulty : difficulty;
+  const streakLabel = `${streak} ${streak === 1 ? 'day' : 'days'}`;
 
   return (
     <header className="w-full pt-3 sm:pt-4 pb-2 px-3 sm:px-6 relative z-30 select-none">
@@ -130,55 +140,26 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
 
-          {/* Subtitle: Day number, Difficulty Badge & Streak */}
-          <div className="flex items-center gap-2 mt-1 sm:mt-1.5 flex-wrap justify-center">
-            <span className="font-tech text-xs sm:text-sm font-bold tracking-wider text-gray-300 uppercase">
+          <div className="mt-1 flex items-center justify-center gap-2.5 whitespace-nowrap font-body text-xs font-semibold sm:mt-1.5 sm:gap-3">
+            <span className="uppercase tracking-wide text-gray-300">
               {activeMode === 'daily'
                 ? `Daily #${formattedDay}`
                 : activeMode === 'archive'
-                ? `Archive #${formattedDay} (${archiveDateString || ''})`
-                : `Practice`}
+                  ? `Archive #${formattedDay} (${archiveDateString || ''})`
+                  : 'Practice'}
             </span>
-            {activeMode === 'practice' ? (
-              <span
-                className={`font-tech text-[10px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded border tracking-wide ${
-                  practiceDifficulty === 'Easy'
-                    ? 'game-tile-correct match-symbol'
-                    : practiceDifficulty === 'Medium'
-                    ? 'game-tile-partial match-symbol'
-                    : practiceDifficulty === 'Hard'
-                    ? 'game-tile-incorrect match-symbol'
-                    : practiceDifficulty === 'Very Hard'
-                    ? 'bg-[#362442] text-[#d5ade9] border-[#715080]'
-                    : 'bg-[#181d2e] text-gray-300 border-[#2d3652]'
-                }`}
-              >
-                {practiceDifficulty}
-              </span>
-            ) : (
-              <span
-                className={`font-tech text-[10px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded border tracking-wide ${
-                  difficulty === 'Easy'
-                    ? 'game-tile-correct match-symbol'
-                    : difficulty === 'Medium'
-                    ? 'game-tile-partial match-symbol'
-                    : difficulty === 'Hard'
-                    ? 'game-tile-incorrect match-symbol'
-                    : 'bg-[#362442] text-[#d5ade9] border-[#715080]'
-                }`}
-              >
-                {difficulty}
-              </span>
-            )}
-            {/* Streak Badge with Clean Spacing */}
+            <span className={`rounded border px-[7px] py-[3px] text-[10px] leading-none uppercase tracking-wide ${difficultyTint[displayedDifficulty]}`}>
+              {displayedDifficulty}
+            </span>
             <button
+              type="button"
               onClick={onOpenStats}
-              title={`Daily Streak: ${streak} day${streak === 1 ? '' : 's'}. Click to view statistics.`}
-              className="flex items-center gap-1.5 font-tech text-[10px] sm:text-xs font-bold uppercase px-2.5 py-1 rounded border game-tile-partial match-symbol hover:brightness-110 transition-[filter] cursor-pointer min-h-[36px]"
-              aria-label="View streak statistics"
+              title="View streak statistics"
+              aria-label={`View streak statistics. Daily streak: ${streakLabel}`}
+              className="inline-flex items-center gap-1 rounded-sm font-semibold text-amber-200 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 cursor-pointer"
             >
-              <span className="text-amber-400 text-xs">🔥</span>
-              <span className="tracking-wider">{streak} Streak</span>
+              <Flame aria-hidden="true" className="size-3.5 shrink-0 text-amber-400 sm:size-4" />
+              {streakLabel}
             </button>
           </div>
         </div>
