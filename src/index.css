@@ -133,6 +133,8 @@
   backface-visibility: hidden;
 }
 
+.guess-square-data .tile-flip { animation-duration: 650ms; }
+
 /* Sequential column stagger for suspense */
 .tile-delay-0 { animation-delay: 80ms; }
 .tile-delay-1 { animation-delay: 220ms; }
@@ -332,23 +334,6 @@
   .guess-square-avatar img { transition: transform 170ms ease-out; }
   .guess-square-portrait:hover img { transform: scale(1.04); }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .guess-square-data .tile-flip { animation: square-clue-reveal 200ms ease-out both; }
-  .guess-square-data > :nth-child(2) { --square-delay: 45ms; }
-  .guess-square-data > :nth-child(3) { --square-delay: 90ms; }
-  .guess-square-data > :nth-child(4) { --square-delay: 135ms; }
-  .guess-square-data > :nth-child(5) { --square-delay: 180ms; }
-  .guess-square-data > :nth-child(6) { --square-delay: 225ms; }
-  .guess-square-data > :nth-child(7) { --square-delay: 270ms; }
-  .guess-square-data > :nth-child(8) { --square-delay: 315ms; }
-  .guess-square-data .tile-flip { animation-delay: var(--square-delay, 0ms); }
-}
-
-@keyframes square-clue-reveal {
-  from { opacity: 0; transform: translateY(3px) scale(.98); }
-  to { opacity: 1; transform: none; }
-}
-
 /* Custom Scrollbar for smooth horizontal table scroll */
 .custom-scrollbar::-webkit-scrollbar {
   height: 6px;
