@@ -198,7 +198,7 @@ export function loadStats(): PlayerStats {
  * Detects if a player completed/won yesterday's puzzle across localStorage keys:
  * - flashle_daily_state_v3, flashle_daily_state_v2
  * - flashle_archive_{yesterdayDateString}
- * - flashle_stats_v1 with yesterday's lastCompletedDate or gamesWon
+ * - flashle_stats_v1 with a positive streak ending yesterday
  */
 export function detectYesterdayPlayedWin(todayDateString: string): boolean {
   try {
@@ -245,7 +245,7 @@ export function detectYesterdayPlayedWin(todayDateString: string): boolean {
       const parsedStats = JSON.parse(statsRaw);
       if (parsedStats && parsedStats.lastCompletedDate) {
         const diff = getDaysDifference(parsedStats.lastCompletedDate, todayDateString);
-        if (diff === 1 && (parsedStats.gamesWon || 0) > 0) {
+        if (diff === 1 && parsedStats.currentStreak > 0) {
           return true;
         }
       }
@@ -383,9 +383,8 @@ export function recordGameResult(
   }
 
   const gamesPlayed = isSameDay ? currentStats.gamesPlayed : currentStats.gamesPlayed + 1;
-  const gamesWon = won
-    ? (isSameDay && currentStats.gamesWon > 0 ? currentStats.gamesWon : currentStats.gamesWon + 1)
-    : currentStats.gamesWon;
+  // Duplicate wins returned above, so a successful retry adds one win.
+  const gamesWon = currentStats.gamesWon + (won ? 1 : 0);
 
   // Streak logic
   let currentStreak = currentStats.currentStreak;
