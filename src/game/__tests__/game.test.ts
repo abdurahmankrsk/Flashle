@@ -352,6 +352,27 @@ describe('Streak Tracking & Calendar Edge Cases', () => {
     expect(upgraded.gamesWon).toBe(1);
   });
 
+  it('keeps a loss at zero the next day even with older wins', () => {
+    recordGameResult(true, 3, '2026-10-08');
+    const loss = recordGameResult(false, 8, '2026-10-09');
+
+    expect(getActiveStreak(loss, '2026-10-10')).toBe(0);
+    const nextWin = recordGameResult(true, 4, '2026-10-10');
+    expect(nextWin.currentStreak).toBe(1);
+    expect(nextWin.maxStreak).toBe(1);
+  });
+
+  it('counts a successful retry exactly once even with older wins', () => {
+    recordGameResult(true, 3, '2026-10-08');
+    recordGameResult(false, 8, '2026-10-09');
+    const retry = recordGameResult(true, 4, '2026-10-09');
+
+    expect(retry.gamesPlayed).toBe(2);
+    expect(retry.gamesWon).toBe(2);
+    expect(retry.guessDistribution[4]).toBe(1);
+    expect(recordGameResult(true, 2, '2026-10-09')).toEqual(retry);
+  });
+
   it('increments streak on consecutive calendar day win', () => {
     recordGameResult(true, 3, '2026-10-08');
     const day2 = recordGameResult(true, 4, '2026-10-09');
