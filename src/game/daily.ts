@@ -6,6 +6,16 @@ import type { FlashCharacter, Difficulty } from '../types/character';
 const ANCHOR_DATE_STRING = '2026-10-08';
 
 const SARAJEVO_TZ = 'Europe/Sarajevo';
+const sarajevoFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: SARAJEVO_TZ,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hour12: false,
+});
 
 // Seeded pseudo-random permutation of character indices
 function getDailyIndex(dayNumber: number, poolSize: number): number {
@@ -27,18 +37,7 @@ export function getSarajevoDateParts(d: Date = new Date()): {
   minute: number;
   second: number;
 } {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: SARAJEVO_TZ,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(d);
+  const parts = sarajevoFormatter.formatToParts(d);
   const get = (type: string) => {
     const p = parts.find((pt) => pt.type === type);
     return p ? parseInt(p.value, 10) : 0;
@@ -241,10 +240,13 @@ export function getTimeUntilNextMidnight(now: Date = new Date()): {
   seconds: number;
   formatted: string;
 } {
-  const { hour, minute, second } = getSarajevoDateParts(now);
-  const elapsedSeconds = hour * 3600 + minute * 60 + second;
-  let remainingSeconds = 86400 - elapsedSeconds;
-  if (remainingSeconds < 0 || remainingSeconds >= 86400) remainingSeconds = 0;
+  const { year, month, day } = getSarajevoDateParts(now);
+  const tomorrowUtc = Date.UTC(year, month - 1, day + 1);
+  // At 00:00 UTC Sarajevo is already one or two hours past local midnight.
+  // Its clock changes later, so this gives the offset at the puzzle reset.
+  const offsetHours = getSarajevoDateParts(new Date(tomorrowUtc)).hour;
+  const nextMidnight = tomorrowUtc - offsetHours * 3_600_000;
+  const remainingSeconds = Math.ceil((nextMidnight - now.getTime()) / 1000);
 
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
