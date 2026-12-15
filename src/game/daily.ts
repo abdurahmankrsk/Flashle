@@ -6,6 +6,16 @@ import type { FlashCharacter, Difficulty } from '../types/character';
 const ANCHOR_DATE_STRING = '2026-10-08';
 
 const SARAJEVO_TZ = 'Europe/Sarajevo';
+const sarajevoFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: SARAJEVO_TZ,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hour12: false,
+});
 
 // Seeded pseudo-random permutation of character indices
 function getDailyIndex(dayNumber: number, poolSize: number): number {
@@ -27,18 +37,7 @@ export function getSarajevoDateParts(d: Date = new Date()): {
   minute: number;
   second: number;
 } {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: SARAJEVO_TZ,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(d);
+  const parts = sarajevoFormatter.formatToParts(d);
   const get = (type: string) => {
     const p = parts.find((pt) => pt.type === type);
     return p ? parseInt(p.value, 10) : 0;
