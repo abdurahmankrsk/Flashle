@@ -223,20 +223,10 @@ export function detectYesterdayPlayedWin(todayDateString: string): boolean {
       }
     }
 
-    // 2. Check archive states
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(STORAGE_KEYS.ARCHIVE_PREFIX)) {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && (parsed.date === yesterdayStr || getDaysDifference(parsed.date, todayDateString) === 1)) {
-            if (parsed.status === 'won') {
-              return true;
-            }
-          }
-        }
-      }
+    // 2. Only yesterday's archive entry can extend today's streak.
+    const archived = loadArchiveState(yesterdayStr, 0);
+    if (archived.status === 'won') {
+      return true;
     }
 
     // 3. Check stats lastCompletedDate
