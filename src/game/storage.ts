@@ -1,4 +1,4 @@
-import { getDailyCharacterForDate } from './daily';
+import { getDailyCharacterForDate, getTodayDateString } from './daily';
 
 export interface DailyGameState {
   date: string;
@@ -6,6 +6,7 @@ export interface DailyGameState {
   guesses: string[]; // Character IDs
   status: 'playing' | 'won' | 'lost';
   completedAt?: string;
+  completedIn?: 'daily' | 'archive';
 }
 
 export interface PlayerStats {
@@ -194,8 +195,19 @@ export function loadStats(): PlayerStats {
   return INITIAL_STATS;
 }
 
+function isArchivedDailyWin(state: DailyGameState): boolean {
+  if (state.status !== 'won') return false;
+  if (state.completedIn) return state.completedIn === 'daily';
+
+  // Older saves shared one key for both modes. Keep undated legacy wins,
+  // but exclude puzzles solved after their Sarajevo calendar day.
+  if (!state.completedAt) return true;
+  const completedAt = new Date(state.completedAt);
+  return Number.isFinite(completedAt.getTime()) && getTodayDateString(completedAt) === state.date;
+}
+
 /**
- * Detects if a player completed/won yesterday's puzzle across localStorage keys:
+ * Detects if a player won yesterday's daily puzzle across localStorage keys:
  * - flashle_daily_state_v3, flashle_daily_state_v2
  * - flashle_archive_{yesterdayDateString}
  * - flashle_stats_v1 with a positive streak ending yesterday
@@ -223,20 +235,10 @@ export function detectYesterdayPlayedWin(todayDateString: string): boolean {
       }
     }
 
-    // 2. Check archive states
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(STORAGE_KEYS.ARCHIVE_PREFIX)) {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && (parsed.date === yesterdayStr || getDaysDifference(parsed.date, todayDateString) === 1)) {
-            if (parsed.status === 'won') {
-              return true;
-            }
-          }
-        }
-      }
+    // 2. Only yesterday's archive entry can extend today's streak.
+    const archived = loadArchiveState(yesterdayStr, 0);
+    if (isArchivedDailyWin(archived)) {
+      return true;
     }
 
     // 3. Check stats lastCompletedDate
@@ -326,6 +328,7 @@ export function restoreStreak(
     date: yesterdayStr,
     dayNumber: yesterdayInfo.dayNumber,
     guesses: [yesterdayInfo.character.id],
+    completedIn: 'daily',
     status: 'won',
     completedAt: new Date().toISOString(),
   });
@@ -336,6 +339,7 @@ export function restoreStreak(
       date: todayDateString,
       dayNumber: todayInfo.dayNumber,
       guesses: [todayInfo.character.id],
+      completedIn: 'daily',
       status: 'won',
       completedAt: new Date().toISOString(),
     });

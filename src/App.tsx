@@ -114,6 +114,7 @@ export const App: React.FC = () => {
           dayNumber,
           guesses: [dailyInfo.character.id],
           status: 'won',
+          completedIn: 'daily',
           completedAt: new Date().toISOString(),
         };
         saveDailyState(wonState);
@@ -476,6 +477,7 @@ export const App: React.FC = () => {
             ...prev,
             guesses: nextGuesses,
             status: nextStatus,
+            completedIn: nextStatus !== 'playing' ? 'daily' : undefined,
             completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
           };
 
@@ -523,6 +525,7 @@ export const App: React.FC = () => {
             ...prev,
             guesses: nextGuesses,
             status: nextStatus,
+            completedIn: nextStatus !== 'playing' ? 'archive' : undefined,
             completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
           };
 

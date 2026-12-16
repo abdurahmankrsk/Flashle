@@ -475,6 +475,56 @@ describe('Streak Tracking & Calendar Edge Cases', () => {
     expect(tomorrowWin.currentStreak).toBe(15);
   });
 
+  it.each(['daily', 'archive'] as const)('uses the saved %s mode for undated wins', (completedIn) => {
+    saveArchiveState({
+      date: '2026-10-08',
+      dayNumber: 1,
+      guesses: ['martin-stein'],
+      status: 'won',
+      completedIn,
+    });
+
+    expect(getActiveStreak(INITIAL_STATS, '2026-10-09')).toBe(completedIn === 'daily' ? 1 : 0);
+  });
+
+  it('keeps a late archive win out of the daily streak', () => {
+    saveArchiveState({
+      date: '2026-10-08',
+      dayNumber: 1,
+      guesses: ['martin-stein'],
+      status: 'won',
+      completedAt: '2026-10-08T22:00:00Z', // Midnight on Oct 9 in Sarajevo
+    });
+
+    expect(getActiveStreak(INITIAL_STATS, '2026-10-09')).toBe(0);
+    expect(recordGameResult(true, 3, '2026-10-09').currentStreak).toBe(1);
+  });
+
+  it('does not bridge a missed day by solving it in the archive', () => {
+    recordGameResult(true, 3, '2026-10-08');
+    saveArchiveState({
+      date: '2026-10-09',
+      dayNumber: 2,
+      guesses: ['rag-doll'],
+      status: 'won',
+      completedAt: '2026-10-10T12:00:00Z',
+    });
+
+    expect(recordGameResult(true, 3, '2026-10-10').currentStreak).toBe(1);
+  });
+
+  it('recovers an archived daily win made just after Sarajevo midnight', () => {
+    saveArchiveState({
+      date: '2026-10-09',
+      dayNumber: 2,
+      guesses: ['rag-doll'],
+      status: 'won',
+      completedAt: '2026-10-08T22:00:01Z',
+    });
+
+    expect(getActiveStreak(INITIAL_STATS, '2026-10-10')).toBe(1);
+  });
+
   it('detects yesterday win and preserves active streak', () => {
     localStorage.clear();
     // Mock yesterday win in localStorage
