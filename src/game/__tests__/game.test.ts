@@ -475,6 +475,18 @@ describe('Streak Tracking & Calendar Edge Cases', () => {
     expect(tomorrowWin.currentStreak).toBe(15);
   });
 
+  it.each(['daily', 'archive'] as const)('uses the saved %s mode for undated wins', (completedIn) => {
+    saveArchiveState({
+      date: '2026-10-08',
+      dayNumber: 1,
+      guesses: ['martin-stein'],
+      status: 'won',
+      completedIn,
+    });
+
+    expect(getActiveStreak(INITIAL_STATS, '2026-10-09')).toBe(completedIn === 'daily' ? 1 : 0);
+  });
+
   it('keeps a late archive win out of the daily streak', () => {
     saveArchiveState({
       date: '2026-10-08',
