@@ -56,11 +56,11 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   const handleShare = async () => {
     const text = generateShareText(dayNumber, comparisons, isWon, 8, difficulty, 'daily');
     const result = await shareResult(text);
-    trackShare('daily', result.method, isWon);
 
     if (result.success) {
+      trackShare('daily', result.method, isWon);
       onToast(result.method === 'native' ? 'Result shared!' : 'Copied to clipboard!');
-    } else {
+    } else if (!result.canceled) {
       onToast('Failed to copy. Please try again.');
     }
   };

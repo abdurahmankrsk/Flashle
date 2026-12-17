@@ -69,11 +69,11 @@ export const EndGameModal: React.FC<EndGameModalProps> = ({
       currentMode
     );
     const result = await shareResult(shareText);
-    trackShare(currentMode, result.method, isWon);
 
     if (result.success) {
+      trackShare(currentMode, result.method, isWon);
       onToast(result.method === 'native' ? 'Result shared!' : 'Results copied to clipboard!');
-    } else {
+    } else if (!result.canceled) {
       onToast('Failed to copy. Please try again.');
     }
   };
