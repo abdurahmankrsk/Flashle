@@ -76,10 +76,15 @@ export function generateShareText(
   return `${header}\n\n${grid}\n\n${outcome}\nThink you know The Flash?\nhttps://flashle-game.vercel.app/`;
 }
 
-export async function shareResult(
-  shareText: string
-): Promise<{ success: boolean; method: 'native' | 'clipboard'; error?: string }> {
-  if (navigator.share) {
+export interface ShareResult {
+  success: boolean;
+  method: 'native' | 'clipboard';
+  canceled?: boolean;
+  error?: string;
+}
+
+export async function shareResult(shareText: string): Promise<ShareResult> {
+  if (typeof navigator !== 'undefined' && navigator.share) {
     try {
       await navigator.share({
         title: 'Flashle',
@@ -88,7 +93,7 @@ export async function shareResult(
       return { success: true, method: 'native' };
     } catch (e: unknown) {
       if ((e as Error)?.name === 'AbortError') {
-        return { success: false, method: 'native', error: 'Share canceled' };
+        return { success: false, method: 'native', canceled: true, error: 'Share canceled' };
       }
       // Fallback to clipboard if share failed
     }
@@ -96,10 +101,10 @@ export async function shareResult(
 
   // Clipboard fallback
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(shareText);
       return { success: true, method: 'clipboard' };
-    } else {
+    } else if (typeof document !== 'undefined') {
       // Legacy fallback
       const textArea = document.createElement('textarea');
       textArea.value = shareText;
@@ -107,9 +112,14 @@ export async function shareResult(
       textArea.style.opacity = '0';
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      const copied = document.execCommand('copy');
       document.body.removeChild(textArea);
+      if (!copied) {
+        return { success: false, method: 'clipboard', error: 'Copy command failed' };
+      }
       return { success: true, method: 'clipboard' };
+    } else {
+      return { success: false, method: 'clipboard', error: 'Clipboard unavailable' };
     }
   } catch (err) {
     return { success: false, method: 'clipboard', error: String(err) };
