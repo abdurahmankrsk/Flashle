@@ -147,26 +147,34 @@ export function saveArchiveState(state: DailyGameState): void {
 export function getAllStoredGameStates(): Record<string, DailyGameState> {
   const result: Record<string, DailyGameState> = {};
   try {
-    // 1. Check daily state
-    const dailyRaw = localStorage.getItem(STORAGE_KEYS.DAILY_STATE);
-    if (dailyRaw) {
-      const daily = JSON.parse(dailyRaw) as DailyGameState;
-      if (daily?.date) {
-        result[daily.date] = daily;
-      }
-    }
-
-    // 2. Check archive states
+    // 1. Load archive states first, isolating parse errors per key
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && key.startsWith(STORAGE_KEYS.ARCHIVE_PREFIX)) {
         const val = localStorage.getItem(key);
         if (val) {
-          const parsed = JSON.parse(val) as DailyGameState;
-          if (parsed?.date) {
-            result[parsed.date] = parsed;
+          try {
+            const parsed = JSON.parse(val) as DailyGameState;
+            if (parsed?.date) {
+              result[parsed.date] = parsed;
+            }
+          } catch (e) {
+            console.error(`Failed to parse archive state for key ${key}`, e);
           }
         }
+      }
+    }
+
+    // 2. Load active daily state second so it takes precedence over any older archive entry for the same date
+    const dailyRaw = localStorage.getItem(STORAGE_KEYS.DAILY_STATE);
+    if (dailyRaw) {
+      try {
+        const daily = JSON.parse(dailyRaw) as DailyGameState;
+        if (daily?.date) {
+          result[daily.date] = daily;
+        }
+      } catch (e) {
+        console.error('Failed to parse daily state', e);
       }
     }
   } catch (e) {
