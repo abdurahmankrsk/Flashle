@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  getActiveStreak,
   getAllStoredGameStates,
+  INITIAL_STATS,
+  recordGameResult,
   saveArchiveState,
   saveDailyState,
 } from '../storage';
@@ -112,5 +115,39 @@ describe('getAllStoredGameStates', () => {
     const states = getAllStoredGameStates();
     expect(states['2026-12-17']?.status).toBe('lost');
     expect(errorSpy).toHaveBeenCalled();
+  });
+});
+
+describe('stale streak recovery', () => {
+  beforeEach(() => {
+    mockStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('does not resurrect a broken older streak when recovering a win from yesterday', () => {
+    const staleStats = {
+      ...INITIAL_STATS,
+      gamesPlayed: 5,
+      gamesWon: 5,
+      currentStreak: 5,
+      maxStreak: 5,
+      lastCompletedDate: '2026-12-10',
+    };
+    localStorage.setItem('flashle_stats_v1', JSON.stringify(staleStats));
+
+    saveArchiveState({
+      date: '2026-12-18',
+      dayNumber: 72,
+      guesses: ['barry-allen'],
+      status: 'won',
+      completedIn: 'daily',
+      completedAt: '2026-12-18T12:00:00Z',
+    });
+
+    expect(getActiveStreak(staleStats, '2026-12-19')).toBe(1);
+
+    const updated = recordGameResult(true, 3, '2026-12-19');
+    expect(updated.currentStreak).toBe(2);
+    expect(updated.maxStreak).toBe(5);
   });
 });
