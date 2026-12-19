@@ -9,6 +9,11 @@ import { useEffect, useRef } from 'react';
  */
 export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -31,7 +36,7 @@ export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -66,7 +71,7 @@ export function useModalAccessibility(isOpen: boolean, onClose: () => void) {
       window.removeEventListener('keydown', handleKeyDown);
       previousActiveElement?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return modalRef;
 }
