@@ -292,15 +292,19 @@ export function getActiveStreak(stats: PlayerStats, todayDateString: string): nu
   }
 
   const yesterdayWon = detectYesterdayPlayedWin(todayDateString);
+  const isStatsFromYesterday = Boolean(
+    stats.lastCompletedDate &&
+    getDaysDifference(stats.lastCompletedDate, todayDateString) === 1
+  );
 
-  // If yesterday was played and won, but stats streak was 0 (or not yet updated):
+  // If yesterday was played and won, preserve consecutive stats or recover a 1-day streak:
   if (yesterdayWon) {
     // If today is already completed:
     if (stats.lastCompletedDate === todayDateString) {
       return stats.currentStreak > 0 ? Math.max(stats.currentStreak, 2) : 0;
     }
-    // If today is not completed yet:
-    return Math.max(stats.currentStreak, 1);
+    // Only carry forward stats.currentStreak when stats also ended yesterday; otherwise recover 1.
+    return isStatsFromYesterday ? Math.max(stats.currentStreak, 1) : 1;
   }
 
   if (!stats.lastCompletedDate || stats.currentStreak <= 0) {
@@ -401,14 +405,21 @@ export function recordGameResult(
   // Streak logic
   let currentStreak = currentStats.currentStreak;
   const yesterdayWon = detectYesterdayPlayedWin(dateString);
+  const isConsecutiveFromStats = Boolean(
+    currentStats.lastCompletedDate &&
+    getDaysDifference(currentStats.lastCompletedDate, dateString) === 1
+  );
 
   if (won) {
     if (isSameDay) {
       // Upgraded from a loss to a win on the same calendar day
       currentStreak = yesterdayWon ? Math.max(currentStreak + 1, 2) : 1;
-    } else if (yesterdayWon || (currentStats.lastCompletedDate && getDaysDifference(currentStats.lastCompletedDate, dateString) === 1)) {
-      // Exactly consecutive calendar day
-      currentStreak = Math.max(currentStreak + 1, (yesterdayWon && currentStreak === 0 ? 2 : currentStreak + 1));
+    } else if (isConsecutiveFromStats) {
+      // Exactly consecutive calendar day recorded in stats
+      currentStreak = yesterdayWon && currentStreak === 0 ? 2 : currentStreak + 1;
+    } else if (yesterdayWon) {
+      // Yesterday was won outside current stats (or after a gap), so yesterday + today = 2
+      currentStreak = 2;
     } else {
       // First win or restarted streak
       currentStreak = 1;
