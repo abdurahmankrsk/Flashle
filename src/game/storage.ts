@@ -319,10 +319,51 @@ export function getActiveStreak(stats: PlayerStats, todayDateString: string): nu
   return 0;
 }
 
+function clearYesterdayDailyWin(todayDateString: string, yesterdayStr: string): void {
+  if (typeof localStorage === 'undefined') return;
+
+  try {
+    const stateKeys = [STORAGE_KEYS.DAILY_STATE, 'flashle_daily_state_v2', 'flashle_daily_state_v1'];
+    for (const key of stateKeys) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as DailyGameState;
+        if (
+          parsed &&
+          parsed.status === 'won' &&
+          (parsed.date === yesterdayStr || getDaysDifference(parsed.date, todayDateString) === 1)
+        ) {
+          const existingArchive = loadArchiveState(yesterdayStr, parsed.dayNumber || 0);
+          if (existingArchive.status === 'playing' && existingArchive.guesses.length === 0) {
+            saveArchiveState({
+              ...parsed,
+              completedIn: 'archive',
+            });
+          }
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // Ignore malformed legacy state entries
+      }
+    }
+
+    const archived = loadArchiveState(yesterdayStr, 0);
+    if (isArchivedDailyWin(archived)) {
+      saveArchiveState({
+        ...archived,
+        completedIn: 'archive',
+      });
+    }
+  } catch (e) {
+    console.error('Failed to clear yesterday daily win', e);
+  }
+}
+
 /**
  * Restores or manually sets player streak, guaranteeing streak continuity.
- * Updates stats, marks yesterday's archive puzzle as won so consecutive streak
- * checks pass, and saves to localStorage.
+ * Updates stats, aligns yesterday/today archive daily-win records with the
+ * requested streak count, and saves to localStorage.
  */
 export function restoreStreak(
   newStreak: number,
@@ -330,45 +371,68 @@ export function restoreStreak(
   isTodayWon: boolean = false
 ): PlayerStats {
   const current = loadStats();
+  const normalizedStreak = Math.max(0, Math.floor(newStreak));
   const yesterday = new Date(`${todayDateString}T00:00:00Z`);
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
   const yesterdayStr = yesterday.toISOString().split('T')[0];
 
-  // Guarantee yesterday is recorded as won in archive so streak continuity is guaranteed
-  const yesterdayInfo = getDailyCharacterForDate(yesterdayStr);
-  saveArchiveState({
-    date: yesterdayStr,
-    dayNumber: yesterdayInfo.dayNumber,
-    guesses: [yesterdayInfo.character.id],
-    completedIn: 'daily',
-    status: 'won',
-    completedAt: new Date().toISOString(),
-  });
+  // Yesterday must be a daily win only when the requested streak actually spans yesterday:
+  // - today already won: streak >= 2 includes yesterday
+  // - today not yet won: streak >= 1 ended yesterday
+  const needsYesterdayWin = isTodayWon ? normalizedStreak >= 2 : normalizedStreak >= 1;
 
-  if (isTodayWon) {
-    const todayInfo = getDailyCharacterForDate(todayDateString);
-    saveArchiveState({
-      date: todayDateString,
-      dayNumber: todayInfo.dayNumber,
-      guesses: [todayInfo.character.id],
-      completedIn: 'daily',
-      status: 'won',
-      completedAt: new Date().toISOString(),
-    });
+  if (needsYesterdayWin) {
+    const yesterdayInfo = getDailyCharacterForDate(yesterdayStr);
+    const existingYesterday = loadArchiveState(yesterdayStr, yesterdayInfo.dayNumber);
+    if (!isArchivedDailyWin(existingYesterday)) {
+      saveArchiveState({
+        date: yesterdayStr,
+        dayNumber: yesterdayInfo.dayNumber,
+        guesses: [yesterdayInfo.character.id],
+        completedIn: 'daily',
+        status: 'won',
+        completedAt: new Date().toISOString(),
+      });
+    }
+  } else {
+    // Prevent a prior or synthetic yesterday win from inflating a 0-day reset or 1-day today-only streak
+    clearYesterdayDailyWin(todayDateString, yesterdayStr);
   }
 
-  const lastDate = isTodayWon ? todayDateString : yesterdayStr;
+  if (isTodayWon && normalizedStreak > 0) {
+    const todayInfo = getDailyCharacterForDate(todayDateString);
+    const existingToday = loadArchiveState(todayDateString, todayInfo.dayNumber);
+    if (!isArchivedDailyWin(existingToday)) {
+      saveArchiveState({
+        date: todayDateString,
+        dayNumber: todayInfo.dayNumber,
+        guesses: [todayInfo.character.id],
+        completedIn: 'daily',
+        status: 'won',
+        completedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  const lastDate = isTodayWon
+    ? todayDateString
+    : normalizedStreak > 0
+      ? yesterdayStr
+      : current.lastCompletedDate;
 
   const updated: PlayerStats = {
     ...current,
-    gamesPlayed: Math.max(current.gamesPlayed, newStreak),
-    gamesWon: Math.max(current.gamesWon, newStreak),
-    currentStreak: newStreak,
-    maxStreak: Math.max(current.maxStreak, newStreak),
-    guessDistribution: {
-      ...current.guessDistribution,
-      1: Math.max(current.guessDistribution[1] || 0, isTodayWon ? 1 : (current.guessDistribution[1] || 0)),
-    },
+    gamesPlayed: Math.max(current.gamesPlayed, normalizedStreak),
+    gamesWon: Math.max(current.gamesWon, normalizedStreak),
+    currentStreak: normalizedStreak,
+    maxStreak: Math.max(current.maxStreak, normalizedStreak),
+    guessDistribution:
+      isTodayWon && normalizedStreak > 0
+        ? {
+            ...current.guessDistribution,
+            1: Math.max(current.guessDistribution[1] || 0, 1),
+          }
+        : { ...current.guessDistribution },
     lastCompletedDate: lastDate,
   };
 

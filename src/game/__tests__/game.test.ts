@@ -475,6 +475,94 @@ describe('Streak Tracking & Calendar Edge Cases', () => {
     expect(tomorrowWin.currentStreak).toBe(15);
   });
 
+  it('resets active streak to 0 without fabricating a yesterday win', () => {
+    const today = '2026-10-14';
+    const yesterday = '2026-10-13';
+
+    const reset = restoreStreak(0, today, false);
+
+    expect(reset.currentStreak).toBe(0);
+    expect(getActiveStreak(reset, today)).toBe(0);
+    expect(loadArchiveState(yesterday, 0).status).toBe('playing');
+
+    // Winning today starts a fresh 1-day streak rather than jumping to 2
+    const afterWin = recordGameResult(true, 3, today);
+    expect(afterWin.currentStreak).toBe(1);
+  });
+
+  it('resets active streak to 0 even when yesterday was previously won', () => {
+    const today = '2026-10-14';
+    const yesterday = '2026-10-13';
+
+    // Simulate an existing daily win yesterday in both daily state and archive
+    recordGameResult(true, 2, yesterday);
+    saveArchiveState({
+      date: yesterday,
+      dayNumber: 6,
+      guesses: ['barry-allen', 'clark-kent'],
+      status: 'won',
+      completedIn: 'daily',
+      completedAt: '2026-10-13T12:00:00Z',
+    });
+    localStorage.setItem(
+      'flashle_daily_state_v3',
+      JSON.stringify({
+        date: yesterday,
+        dayNumber: 6,
+        guesses: ['barry-allen', 'clark-kent'],
+        status: 'won',
+        completedIn: 'daily',
+      })
+    );
+
+    const reset = restoreStreak(0, today, false);
+
+    expect(reset.currentStreak).toBe(0);
+    expect(getActiveStreak(reset, today)).toBe(0);
+    // Yesterday's archive completion record is preserved without counting toward daily streak
+    expect(loadArchiveState(yesterday, 6).status).toBe('won');
+    expect(loadArchiveState(yesterday, 6).completedIn).toBe('archive');
+
+    // Winning today starts at 1, not 2
+    const afterWin = recordGameResult(true, 4, today);
+    expect(afterWin.currentStreak).toBe(1);
+  });
+
+  it('restores a 1-day streak when today is won without inflating it to 2', () => {
+    const today = '2026-10-14';
+    const tomorrow = '2026-10-15';
+
+    const restored = restoreStreak(1, today, true);
+
+    expect(restored.currentStreak).toBe(1);
+    expect(restored.lastCompletedDate).toBe(today);
+    expect(getActiveStreak(restored, today)).toBe(1);
+    expect(getActiveStreak(restored, tomorrow)).toBe(1);
+
+    // Winning tomorrow advances from 1 to 2
+    const tomorrowWin = recordGameResult(true, 3, tomorrow);
+    expect(tomorrowWin.currentStreak).toBe(2);
+  });
+
+  it('preserves existing guess history when restoring streak on an already-won day', () => {
+    const today = '2026-10-14';
+    const existingGuesses = ['barry-allen', 'cisco-ramon', 'kristen-kramer'];
+    saveArchiveState({
+      date: today,
+      dayNumber: 7,
+      guesses: existingGuesses,
+      status: 'won',
+      completedIn: 'daily',
+      completedAt: '2026-10-14T12:00:00Z',
+    });
+
+    const restored = restoreStreak(7, today, true);
+
+    expect(restored.currentStreak).toBe(7);
+    expect(getActiveStreak(restored, today)).toBe(7);
+    expect(loadArchiveState(today, 7).guesses).toEqual(existingGuesses);
+  });
+
   it.each(['daily', 'archive'] as const)('uses the saved %s mode for undated wins', (completedIn) => {
     saveArchiveState({
       date: '2026-10-08',
