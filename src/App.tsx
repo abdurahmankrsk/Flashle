@@ -44,6 +44,7 @@ import {
   trackPuzzleStart,
   trackPuzzleComplete,
 } from './utils/analytics';
+import { useEndGameModal } from './utils/useEndGameModal';
 import { Calendar, RefreshCw, Sparkles } from 'lucide-react';
 
 const MAX_GUESSES = 8;
@@ -159,13 +160,32 @@ export const App: React.FC = () => {
     return getActiveStreak(stats, dateString);
   }, [stats, dateString]);
 
+  const currentStatus =
+    activeMode === 'daily'
+      ? dailyState.status
+      : activeMode === 'archive'
+      ? archiveState.status
+      : practiceStatus;
+
+  const puzzleSessionKey =
+    activeMode === 'daily'
+      ? `daily:${dateString}`
+      : activeMode === 'archive'
+      ? `archive:${archiveDateString}`
+      : `practice:${practiceSecret.id}`;
+
   // Modals and UI state
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(() => {
     return !localStorage.getItem('flashle_seen_rules');
   });
   const [showStats, setShowStats] = useState<boolean>(false);
   const [showArchive, setShowArchive] = useState<boolean>(false);
-  const [showEndGame, setShowEndGame] = useState<boolean>(false);
+  const {
+    isOpen: showEndGame,
+    openNow: openEndGame,
+    scheduleOpen: scheduleEndGameOpen,
+    close: closeEndGame,
+  } = useEndGameModal(currentStatus, puzzleSessionKey);
   const [toastMessage, setToastMessage] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       const token = parseUrlStreakToken();
@@ -243,9 +263,9 @@ export const App: React.FC = () => {
       guesses: [],
       status: 'playing',
     });
-    setShowEndGame(false);
+    closeEndGame();
     setToastMessage("Today's game has been reset!");
-  }, [dateString, dayNumber]);
+  }, [dateString, dayNumber, closeEndGame]);
 
   // Clean up URL query parameters (?streak=X, ?exp=X, ?sig=X, ?win, ?reset) and mark token as used
   useEffect(() => {
@@ -304,12 +324,6 @@ export const App: React.FC = () => {
     return practiceGuesses;
   }, [activeMode, dailyState.guesses, archiveState.guesses, practiceGuesses]);
 
-  const currentStatus = useMemo(() => {
-    if (activeMode === 'daily') return dailyState.status;
-    if (activeMode === 'archive') return archiveState.status;
-    return practiceStatus;
-  }, [activeMode, dailyState.status, archiveState.status, practiceStatus]);
-
   const currentDayNumber = useMemo(() => {
     if (activeMode === 'daily') return dailyInfo.dayNumber;
     if (activeMode === 'archive') return archiveInfo.dayNumber;
@@ -349,6 +363,7 @@ export const App: React.FC = () => {
 
   // Switch modes
   const handleToggleMode = (mode: ActiveGameMode) => {
+    closeEndGame();
     setActiveMode(mode);
     setNewestGuessId(undefined);
     if (mode === 'practice') {
@@ -375,7 +390,7 @@ export const App: React.FC = () => {
     setPracticeGuesses([]);
     setPracticeStatus('playing');
     setNewestGuessId(undefined);
-    setShowEndGame(false);
+    closeEndGame();
     trackPuzzleStart('practice', diff);
   };
 
@@ -385,12 +400,13 @@ export const App: React.FC = () => {
     setPracticeGuesses([]);
     setPracticeStatus('playing');
     setNewestGuessId(undefined);
-    setShowEndGame(false);
+    closeEndGame();
     trackPuzzleStart('practice', practiceDifficulty);
   };
 
   // Select an archive puzzle
   const handleSelectArchivePuzzle = (puzzle: HistoricalPuzzleInfo) => {
+    closeEndGame();
     if (puzzle.isToday) {
       setActiveMode('daily');
       setShowArchive(false);
@@ -410,6 +426,7 @@ export const App: React.FC = () => {
 
   // Return to today's daily puzzle from archive
   const handleReturnToToday = () => {
+    closeEndGame();
     setActiveMode('daily');
     setNewestGuessId(undefined);
     setToastMessage("Returned to today's daily puzzle!");
@@ -447,99 +464,90 @@ export const App: React.FC = () => {
       }
 
       if (activeMode === 'daily') {
-        setDailyState((prev) => {
-          // If already won or lost, never allow mutating or overwriting
-          if (prev.status !== 'playing') return prev;
-          if (prev.guesses.includes(character.id)) return prev;
+        if (dailyState.status !== 'playing' || dailyState.guesses.includes(character.id)) {
+          return;
+        }
 
-          const nextGuesses = [...prev.guesses, character.id];
-          const isWon = character.id === currentSecret.id;
-          const isLost = !isWon && nextGuesses.length >= MAX_GUESSES;
-          const nextStatus = isWon ? 'won' : isLost ? 'lost' : 'playing';
+        const nextGuesses = [...dailyState.guesses, character.id];
+        const isWon = character.id === currentSecret.id;
+        const isLost = !isWon && nextGuesses.length >= MAX_GUESSES;
+        const nextStatus = isWon ? 'won' : isLost ? 'lost' : 'playing';
 
-          setNewestGuessId(character.id);
+        setNewestGuessId(character.id);
 
-          if (isWon) {
-            setScreenReaderAnnouncement(
-              `Congratulations! You guessed ${character.name} and solved the mystery in ${nextGuesses.length} attempts!`
-            );
-          } else if (isLost) {
-            setScreenReaderAnnouncement(
-              `Game over. You ran out of attempts. The secret character was ${currentSecret.name}.`
-            );
-          } else {
-            setScreenReaderAnnouncement(
-              `Guessed ${character.name}. ${MAX_GUESSES - nextGuesses.length} attempts remaining.`
-            );
-          }
+        if (isWon) {
+          setScreenReaderAnnouncement(
+            `Congratulations! You guessed ${character.name} and solved the mystery in ${nextGuesses.length} attempts!`
+          );
+        } else if (isLost) {
+          setScreenReaderAnnouncement(
+            `Game over. You ran out of attempts. The secret character was ${currentSecret.name}.`
+          );
+        } else {
+          setScreenReaderAnnouncement(
+            `Guessed ${character.name}. ${MAX_GUESSES - nextGuesses.length} attempts remaining.`
+          );
+        }
 
-          const nextState: DailyGameState = {
-            ...prev,
-            guesses: nextGuesses,
-            status: nextStatus,
-            completedIn: nextStatus !== 'playing' ? 'daily' : undefined,
-            completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
-          };
+        const nextState: DailyGameState = {
+          ...dailyState,
+          guesses: nextGuesses,
+          status: nextStatus,
+          completedIn: nextStatus !== 'playing' ? 'daily' : undefined,
+          completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
+        };
 
-          saveDailyState(nextState);
+        saveDailyState(nextState);
+        setDailyState(nextState);
 
-          if (nextStatus !== 'playing') {
-            saveArchiveState(nextState);
-            const updatedStats = recordGameResult(isWon, nextGuesses.length, dateString);
-            setStats(updatedStats);
-            trackPuzzleComplete('daily', isWon, nextGuesses.length, dailyInfo.difficulty, dayNumber);
-            setTimeout(() => {
-              setShowEndGame(true);
-            }, 800);
-          }
-
-          return nextState;
-        });
-      } else if (activeMode === 'archive') {
-        setArchiveState((prev) => {
-          if (prev.status !== 'playing') return prev;
-          if (prev.guesses.includes(character.id)) return prev;
-
-          const nextGuesses = [...prev.guesses, character.id];
-          const isWon = character.id === currentSecret.id;
-          const isLost = !isWon && nextGuesses.length >= MAX_GUESSES;
-          const nextStatus = isWon ? 'won' : isLost ? 'lost' : 'playing';
-
-          setNewestGuessId(character.id);
-
-          if (isWon) {
-            setScreenReaderAnnouncement(
-              `Congratulations! You guessed ${character.name} and solved the mystery in ${nextGuesses.length} attempts!`
-            );
-          } else if (isLost) {
-            setScreenReaderAnnouncement(
-              `Game over. You ran out of attempts. The secret character was ${currentSecret.name}.`
-            );
-          } else {
-            setScreenReaderAnnouncement(
-              `Guessed ${character.name}. ${MAX_GUESSES - nextGuesses.length} attempts remaining.`
-            );
-          }
-
-          const nextState: DailyGameState = {
-            ...prev,
-            guesses: nextGuesses,
-            status: nextStatus,
-            completedIn: nextStatus !== 'playing' ? 'archive' : undefined,
-            completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
-          };
-
+        if (nextStatus !== 'playing') {
           saveArchiveState(nextState);
+          const updatedStats = recordGameResult(isWon, nextGuesses.length, dateString);
+          setStats(updatedStats);
+          trackPuzzleComplete('daily', isWon, nextGuesses.length, dailyInfo.difficulty, dayNumber);
+          scheduleEndGameOpen();
+        }
+      } else if (activeMode === 'archive') {
+        if (archiveState.status !== 'playing' || archiveState.guesses.includes(character.id)) {
+          return;
+        }
 
-          if (nextStatus !== 'playing') {
-            trackPuzzleComplete('archive', isWon, nextGuesses.length, archiveInfo.difficulty, archiveInfo.dayNumber);
-            setTimeout(() => {
-              setShowEndGame(true);
-            }, 800);
-          }
+        const nextGuesses = [...archiveState.guesses, character.id];
+        const isWon = character.id === currentSecret.id;
+        const isLost = !isWon && nextGuesses.length >= MAX_GUESSES;
+        const nextStatus = isWon ? 'won' : isLost ? 'lost' : 'playing';
 
-          return nextState;
-        });
+        setNewestGuessId(character.id);
+
+        if (isWon) {
+          setScreenReaderAnnouncement(
+            `Congratulations! You guessed ${character.name} and solved the mystery in ${nextGuesses.length} attempts!`
+          );
+        } else if (isLost) {
+          setScreenReaderAnnouncement(
+            `Game over. You ran out of attempts. The secret character was ${currentSecret.name}.`
+          );
+        } else {
+          setScreenReaderAnnouncement(
+            `Guessed ${character.name}. ${MAX_GUESSES - nextGuesses.length} attempts remaining.`
+          );
+        }
+
+        const nextState: DailyGameState = {
+          ...archiveState,
+          guesses: nextGuesses,
+          status: nextStatus,
+          completedIn: nextStatus !== 'playing' ? 'archive' : undefined,
+          completedAt: nextStatus !== 'playing' ? new Date().toISOString() : undefined,
+        };
+
+        saveArchiveState(nextState);
+        setArchiveState(nextState);
+
+        if (nextStatus !== 'playing') {
+          trackPuzzleComplete('archive', isWon, nextGuesses.length, archiveInfo.difficulty, archiveInfo.dayNumber);
+          scheduleEndGameOpen();
+        }
       } else {
         // Practice mode
         if (practiceStatus !== 'playing') return;
@@ -571,9 +579,7 @@ export const App: React.FC = () => {
 
         if (nextStatus !== 'playing') {
           trackPuzzleComplete('practice', isWon, nextGuesses.length, practiceSecret.difficulty);
-          setTimeout(() => {
-            setShowEndGame(true);
-          }, 800);
+          scheduleEndGameOpen();
         }
       }
     },
@@ -582,8 +588,8 @@ export const App: React.FC = () => {
       currentGuesses,
       currentSecret,
       activeMode,
-      dailyState.status,
-      archiveState.status,
+      dailyState,
+      archiveState,
       practiceStatus,
       practiceGuesses,
       dateString,
@@ -592,6 +598,7 @@ export const App: React.FC = () => {
       archiveInfo.difficulty,
       archiveInfo.dayNumber,
       practiceSecret.difficulty,
+      scheduleEndGameOpen,
     ]
   );
 
@@ -715,7 +722,7 @@ export const App: React.FC = () => {
           <div className="w-full max-w-2xl px-2 my-2">
             <button
               type="button"
-              onClick={() => setShowEndGame(true)}
+              onClick={openEndGame}
               className="w-full cursor-pointer bg-[#0e1019]/90 border-2 border-[#2b3147] hover:border-[#dc2626] focus:border-[#dc2626] focus:outline-none focus:ring-2 focus:ring-[#dc2626]/50 rounded-[8px] p-3 flex items-center justify-between font-tech transition-all shadow-lg group backdrop-blur-sm text-left"
               aria-label="View character dossier and share result"
             >
@@ -762,7 +769,7 @@ export const App: React.FC = () => {
       {/* Modals */}
       <EndGameModal
         isOpen={showEndGame}
-        onClose={() => setShowEndGame(false)}
+        onClose={closeEndGame}
         isWon={currentStatus === 'won'}
         secret={currentSecret}
         comparisons={comparisons}
