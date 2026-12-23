@@ -9,16 +9,18 @@ export interface SearchMatch {
 /**
  * Normalizes text for lenient searching:
  * - Lowercases and strips diacritics
+ * - Normalizes stylized inline "%" (e.g. "Kilg%re" -> "kilgore")
  * - Removes periods so "H.R." becomes "hr" and "Dr." becomes "dr"
- * - Replaces hyphens, quotes, and punctuation with spaces
+ * - Replaces remaining punctuation (parentheses, hyphens, quotes, slashes) with spaces
  */
 export function cleanText(str: string): string {
   return str
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([a-z])%([a-z])/g, '$1o$2')
     .replace(/\./g, '')
-    .replace(/[-_'"`]/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\bdoctor\b/g, 'dr')
     .replace(/\bprofessor\b/g, 'prof')
     .replace(/\s+/g, ' ')
@@ -33,6 +35,7 @@ export function compactText(str: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([a-z])%([a-z])/g, '$1o$2')
     .replace(/\bdoctor\b/g, 'dr')
     .replace(/\bprofessor\b/g, 'prof')
     .replace(/[^a-z0-9]/g, '');
@@ -47,7 +50,8 @@ export function compactText(str: string): string {
  * 5. Prefix match on any word in name (Score 80)
  * 6. Prefix match on any word in alias (Score 75)
  * 7. Initials match (Score 70 - e.g. "hrw" -> H.R. Wells)
- * 8. Substring matches on alias, name, actor, role (Score 40-10)
+ * 8. Multi-token match across name / alias words (Score 65-60 - e.g. "original wells", "dr light earth 2")
+ * 9. Substring matches on alias, name, actor, role (Score 40-10)
  */
 export function searchCharacters(
   characters: FlashCharacter[],
@@ -62,6 +66,7 @@ export function searchCharacters(
   const compactQ = compactText(query);
   if (!cleanQ && !compactQ) return [];
 
+  const queryTokens = cleanQ.split(' ').filter(Boolean);
   const excludedSet = new Set(excludedIds);
   const scored: SearchMatch[] = [];
 
@@ -75,6 +80,7 @@ export function searchCharacters(
     const cleanAliases = c.aliases.map(cleanText);
     const compactAliases = c.aliases.map(compactText);
     const allAliasWords = cleanAliases.flatMap((a) => a.split(' ').filter(Boolean));
+    const identityWords = [...nameWords, ...allAliasWords];
 
     const cleanActor = cleanText(c.actor);
     const cleanRole = cleanText(c.role);
@@ -114,7 +120,19 @@ export function searchCharacters(
     else if (nameWords.length > 1 && nameWords.map((w) => w[0]).join('') === compactQ) {
       score = 70;
     }
-    // 8. Substring match
+    // 8. Multi-token match across name or name+alias words (e.g. "original wells", "nora speed", "dr light earth 2")
+    else if (
+      queryTokens.length > 1 &&
+      queryTokens.every((token) => nameWords.some((w) => w.startsWith(token)))
+    ) {
+      score = 65;
+    } else if (
+      queryTokens.length > 1 &&
+      queryTokens.every((token) => identityWords.some((w) => w.startsWith(token)))
+    ) {
+      score = 60;
+    }
+    // 9. Substring match
     else if (cleanAliases.some((a) => a.includes(cleanQ)) || compactAliases.some((a) => a.includes(compactQ))) {
       score = 40;
     } else if (cleanName.includes(cleanQ) || compactName.includes(compactQ)) {
@@ -126,11 +144,23 @@ export function searchCharacters(
     }
 
     if (score > 0) {
-      const matchedAlias = c.aliases.find((a) => {
+      let matchedAlias = c.aliases.find((a) => {
         const ca = cleanText(a);
         const compA = compactText(a);
         return ca.includes(cleanQ) || compA.includes(compactQ);
       });
+
+      if (!matchedAlias && queryTokens.length > 1) {
+        const aliasOnlyTokens = queryTokens.filter(
+          (token) => !nameWords.some((w) => w.startsWith(token))
+        );
+        if (aliasOnlyTokens.length > 0) {
+          matchedAlias = c.aliases.find((a) => {
+            const aliasWords = cleanText(a).split(' ').filter(Boolean);
+            return aliasOnlyTokens.every((token) => aliasWords.some((w) => w.startsWith(token)));
+          });
+        }
+      }
 
       scored.push({
         character: c,
