@@ -754,6 +754,8 @@ export const App: React.FC = () => {
           isWon={currentStatus === 'won'}
           onGuess={handleGuess}
           maxGuesses={MAX_GUESSES}
+          sessionKey={puzzleSessionKey}
+          mode={activeMode}
         />
 
         {/* Guess History Grid */}

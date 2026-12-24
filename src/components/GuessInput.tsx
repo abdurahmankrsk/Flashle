@@ -3,6 +3,11 @@ import { Search } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
 import type { FlashCharacter } from '../types/character';
 import { searchCharacters } from '../utils/search';
+import {
+  clampSelectedIndex,
+  reduceComboboxKey,
+  type ComboboxKey,
+} from '../utils/guessInputSelection';
 
 interface GuessInputProps {
   guessedCharacterIds: string[];
@@ -10,6 +15,8 @@ interface GuessInputProps {
   onGuess: (character: FlashCharacter) => void;
   maxGuesses: number;
   isWon?: boolean;
+  sessionKey?: string;
+  mode?: 'daily' | 'practice' | 'archive';
 }
 
 export const GuessInput: React.FC<GuessInputProps> = ({
@@ -18,7 +25,10 @@ export const GuessInput: React.FC<GuessInputProps> = ({
   onGuess,
   maxGuesses,
   isWon = false,
+  sessionKey,
+  mode = 'daily',
 }) => {
+  const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -26,6 +36,22 @@ export const GuessInput: React.FC<GuessInputProps> = ({
   const listRef = useRef<HTMLUListElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isSubmittingRef = useRef(false);
+  const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  if (prevSessionKey !== sessionKey) {
+    setPrevSessionKey(sessionKey);
+    setQuery('');
+    setIsOpen(false);
+    setSelectedIndex(0);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (submitTimerRef.current !== null) {
+        clearTimeout(submitTimerRef.current);
+      }
+    };
+  }, []);
 
   // An outside tap can dismiss the mobile keyboard while keeping the matches available.
   useEffect(() => {
@@ -48,7 +74,17 @@ export const GuessInput: React.FC<GuessInputProps> = ({
     return searchResults.map((r) => r.character);
   }, [searchResults]);
 
+  const activeIndex = clampSelectedIndex(selectedIndex, filteredCharacters.length);
+  const activeCharacter = filteredCharacters[activeIndex];
   const showSuggestions = isOpen && filteredCharacters.length > 0 && !disabled && !isWon;
+
+  useEffect(() => {
+    if (!showSuggestions || !activeCharacter || !listRef.current) return;
+    const activeOption = listRef.current.querySelector<HTMLElement>(
+      `#character-option-${activeCharacter.id}`
+    );
+    activeOption?.scrollIntoView?.({ block: 'nearest' });
+  }, [showSuggestions, activeCharacter]);
 
   useLayoutEffect(() => {
     const anchor = containerRef.current;
@@ -85,28 +121,30 @@ export const GuessInput: React.FC<GuessInputProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled || isWon || isSubmittingRef.current) return;
 
-    if (e.key === 'ArrowDown') {
+    if (
+      e.key !== 'ArrowDown' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'Enter' &&
+      e.key !== 'Escape'
+    ) {
+      return;
+    }
+
+    if (e.key !== 'Escape') {
       e.preventDefault();
-      if (!isOpen && filteredCharacters.length > 0) {
-        setIsOpen(true);
-      } else if (filteredCharacters.length > 0) {
-        setSelectedIndex((prev) => (prev + 1) % filteredCharacters.length);
-      }
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (filteredCharacters.length > 0) {
-        setSelectedIndex((prev) => (prev - 1 + filteredCharacters.length) % filteredCharacters.length);
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (disabled || isWon || isSubmittingRef.current) return;
-      if (isOpen && filteredCharacters[selectedIndex]) {
-        submitSelection(filteredCharacters[selectedIndex]);
-      } else if (filteredCharacters.length === 1) {
-        submitSelection(filteredCharacters[0]);
-      }
-    } else if (e.key === 'Escape') {
-      setIsOpen(false);
+    }
+
+    const { nextState, submitIndex } = reduceComboboxKey(
+      { isOpen, selectedIndex: activeIndex },
+      e.key as ComboboxKey,
+      filteredCharacters.length
+    );
+
+    setIsOpen(nextState.isOpen);
+    setSelectedIndex(nextState.selectedIndex);
+
+    if (submitIndex !== null && filteredCharacters[submitIndex]) {
+      submitSelection(filteredCharacters[submitIndex]);
     }
   };
 
@@ -116,8 +154,13 @@ export const GuessInput: React.FC<GuessInputProps> = ({
     inputRef.current?.blur();
     setQuery('');
     setIsOpen(false);
+    setSelectedIndex(0);
     onGuess(character);
-    setTimeout(() => {
+    if (submitTimerRef.current !== null) {
+      clearTimeout(submitTimerRef.current);
+    }
+    submitTimerRef.current = setTimeout(() => {
+      submitTimerRef.current = null;
       isSubmittingRef.current = false;
     }, 500);
   };
@@ -180,8 +223,8 @@ export const GuessInput: React.FC<GuessInputProps> = ({
             aria-expanded={showSuggestions}
             aria-controls="character-suggestions-list"
             aria-activedescendant={
-              showSuggestions && filteredCharacters[selectedIndex]
-                ? `character-option-${filteredCharacters[selectedIndex].id}`
+              showSuggestions && activeCharacter
+                ? `character-option-${activeCharacter.id}`
                 : undefined
             }
             type="text"
@@ -198,7 +241,9 @@ export const GuessInput: React.FC<GuessInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={
               disabled
-                ? 'Game finished for today!'
+                ? mode === 'daily'
+                  ? 'Game finished for today!'
+                  : 'Puzzle finished!'
                 : 'Search character, alias (e.g. Vibe, Zoom)...'
             }
             className="w-full py-3 px-2 bg-transparent text-white placeholder-gray-500 font-body font-semibold text-base sm:text-lg outline-none disabled:cursor-not-allowed leading-normal"
@@ -211,8 +256,8 @@ export const GuessInput: React.FC<GuessInputProps> = ({
               type="button"
               disabled={disabled || isWon}
               onClick={() => {
-                if (filteredCharacters[selectedIndex] && !disabled && !isWon && !isSubmittingRef.current) {
-                  submitSelection(filteredCharacters[selectedIndex]);
+                if (activeCharacter && !disabled && !isWon && !isSubmittingRef.current) {
+                  submitSelection(activeCharacter);
                 }
               }}
               className="mr-2 px-3 sm:px-4 py-2 min-h-[44px] min-w-[64px] bg-[#dc2626] hover:bg-[#ef4444] text-white font-tech font-bold text-xs sm:text-sm uppercase tracking-wider rounded-[6px] transition-transform active:scale-95 shadow-md cursor-pointer shrink-0 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
@@ -233,7 +278,7 @@ export const GuessInput: React.FC<GuessInputProps> = ({
           >
             {searchResults.map((match, index) => {
               const char = match.character;
-              const isSelected = index === selectedIndex;
+              const isSelected = index === activeIndex;
               const subtitleAlias = match.matchedAlias || (char.aliases.length > 0 ? char.aliases[0] : null);
               return (
                 <li
