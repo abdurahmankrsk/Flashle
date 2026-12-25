@@ -33,18 +33,46 @@ export function compareGuess(guess: FlashCharacter, secret: FlashCharacter): Gue
     powerStatus = 'correct';
   } else {
     const isSpeed = (p: string) => p.toLowerCase().includes('speed');
-    const isVibe = (p: string) => p.toLowerCase().includes('vibration') || p.toLowerCase().includes('sonic');
-    const isCold = (p: string) => p.toLowerCase().includes('cryo') || p.toLowerCase().includes('cold');
-    const isEnergy = (p: string) =>
-      p.toLowerCase().includes('fire') ||
-      p.toLowerCase().includes('pyro') ||
-      p.toLowerCase().includes('em ') ||
-      p.toLowerCase().includes('weather') ||
-      p.toLowerCase().includes('lightning');
-    const isMind = (p: string) =>
-      p.toLowerCase().includes('telepath') ||
-      p.toLowerCase().includes('hypnosis') ||
-      p.toLowerCase().includes('damping');
+    const isVibe = (p: string) => {
+      const lower = p.toLowerCase();
+      return lower.includes('vibration') || lower.includes('sonic') || lower.includes('acoustic');
+    };
+    const isCold = (p: string) => {
+      const lower = p.toLowerCase();
+      return lower.includes('cryo') || lower.includes('cold');
+    };
+    const isEnergy = (p: string) => {
+      const lower = p.toLowerCase();
+      return (
+        lower.includes('fire') ||
+        lower.includes('pyro') ||
+        lower.includes('electromagnetic') ||
+        lower.includes('electro') ||
+        lower.includes('electric') ||
+        lower.includes('weather') ||
+        lower.includes('lightning') ||
+        lower.includes('solar light') ||
+        lower.includes('photokinesis') ||
+        lower.includes('ultraviolet')
+      );
+    };
+    const isMind = (p: string) => {
+      const lower = p.toLowerCase();
+      return (
+        lower.includes('telepath') ||
+        lower.includes('hypnot') ||
+        lower.includes('psychic') ||
+        lower.includes('empathy') ||
+        lower.includes('damping')
+      );
+    };
+    const isMirror = (p: string) => p.toLowerCase().includes('mirror');
+    const isGold = (p: string) => p.toLowerCase().includes('gold');
+    const isCombat = (p: string) => {
+      const lower = p.toLowerCase();
+      return lower.includes('peak combat') || lower.includes('martial arts');
+    };
+    const isGravity = (p: string) => p.toLowerCase().includes('gravit');
     const isNone = (p: string) => p.toLowerCase().startsWith('none');
 
     if (
@@ -53,6 +81,10 @@ export function compareGuess(guess: FlashCharacter, secret: FlashCharacter): Gue
       (isCold(guessPower) && isCold(secretPower)) ||
       (isEnergy(guessPower) && isEnergy(secretPower)) ||
       (isMind(guessPower) && isMind(secretPower)) ||
+      (isMirror(guessPower) && isMirror(secretPower)) ||
+      (isGold(guessPower) && isGold(secretPower)) ||
+      (isCombat(guessPower) && isCombat(secretPower)) ||
+      (isGravity(guessPower) && isGravity(secretPower)) ||
       (isNone(guessPower) && isNone(secretPower))
     ) {
       powerStatus = 'partial';
