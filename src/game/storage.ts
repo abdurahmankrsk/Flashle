@@ -187,15 +187,19 @@ export function loadStats(): PlayerStats {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.STATS);
     if (raw) {
-      const parsed = JSON.parse(raw) as PlayerStats;
-      return {
-        ...INITIAL_STATS,
-        ...parsed,
-        guessDistribution: {
-          ...INITIAL_STATS.guessDistribution,
-          ...(parsed.guessDistribution || {}),
-        },
-      };
+      const parsed = JSON.parse(raw) as Partial<PlayerStats> | null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return {
+          ...INITIAL_STATS,
+          ...parsed,
+          guessDistribution: {
+            ...INITIAL_STATS.guessDistribution,
+            ...(parsed.guessDistribution && typeof parsed.guessDistribution === 'object'
+              ? parsed.guessDistribution
+              : {}),
+          },
+        };
+      }
     }
   } catch (e) {
     console.error('Failed to load stats', e);
@@ -226,20 +230,31 @@ export function detectYesterdayPlayedWin(todayDateString: string): boolean {
       return false;
     }
     const yesterdayDate = new Date(`${todayDateString}T00:00:00Z`);
+    if (!Number.isFinite(yesterdayDate.getTime())) {
+      return false;
+    }
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
     const yesterdayStr = yesterdayDate.toISOString().split('T')[0];
 
-    // 1. Check daily state storage keys
+    // 1. Check daily state storage keys, isolating parse errors per key so a single
+    // corrupted legacy/current entry never aborts archive or stats fallback checks.
     const stateKeys = [STORAGE_KEYS.DAILY_STATE, 'flashle_daily_state_v2', 'flashle_daily_state_v1'];
     for (const key of stateKeys) {
       const raw = localStorage.getItem(key);
-      if (raw) {
+      if (!raw) continue;
+      try {
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.date === yesterdayStr || getDaysDifference(parsed.date, todayDateString) === 1)) {
-          if (parsed.status === 'won') {
-            return true;
-          }
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          parsed.completedIn !== 'archive' &&
+          (parsed.date === yesterdayStr || getDaysDifference(parsed.date, todayDateString) === 1) &&
+          parsed.status === 'won'
+        ) {
+          return true;
         }
+      } catch (e) {
+        console.error(`Failed to parse daily state key ${key}`, e);
       }
     }
 
@@ -252,12 +267,16 @@ export function detectYesterdayPlayedWin(todayDateString: string): boolean {
     // 3. Check stats lastCompletedDate
     const statsRaw = localStorage.getItem(STORAGE_KEYS.STATS);
     if (statsRaw) {
-      const parsedStats = JSON.parse(statsRaw);
-      if (parsedStats && parsedStats.lastCompletedDate) {
-        const diff = getDaysDifference(parsedStats.lastCompletedDate, todayDateString);
-        if (diff === 1 && parsedStats.currentStreak > 0) {
-          return true;
+      try {
+        const parsedStats = JSON.parse(statsRaw);
+        if (parsedStats && typeof parsedStats === 'object' && parsedStats.lastCompletedDate) {
+          const diff = getDaysDifference(parsedStats.lastCompletedDate, todayDateString);
+          if (diff === 1 && parsedStats.currentStreak > 0) {
+            return true;
+          }
         }
+      } catch (e) {
+        console.error('Failed to parse stats in detectYesterdayPlayedWin', e);
       }
     }
   } catch (e) {

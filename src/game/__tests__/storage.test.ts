@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  detectYesterdayPlayedWin,
   getActiveStreak,
   getAllStoredGameStates,
   INITIAL_STATS,
+  loadStats,
   recordGameResult,
   saveArchiveState,
   saveDailyState,
@@ -149,5 +151,63 @@ describe('stale streak recovery', () => {
     const updated = recordGameResult(true, 3, '2026-12-19');
     expect(updated.currentStreak).toBe(2);
     expect(updated.maxStreak).toBe(5);
+  });
+});
+
+describe('detectYesterdayPlayedWin & loadStats fault isolation', () => {
+  beforeEach(() => {
+    mockStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('still detects yesterday archive win when a legacy or current daily state key is corrupted', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    localStorage.setItem('flashle_daily_state_v3', '{broken-json');
+    localStorage.setItem('flashle_daily_state_v2', 'also-invalid');
+    saveArchiveState({
+      date: '2026-12-25',
+      dayNumber: 79,
+      guesses: ['kamilla-hwang'],
+      status: 'won',
+      completedIn: 'daily',
+      completedAt: '2026-12-25T14:00:00Z',
+    });
+
+    expect(detectYesterdayPlayedWin('2026-12-26')).toBe(true);
+    expect(getActiveStreak(INITIAL_STATS, '2026-12-26')).toBe(1);
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('still falls back to stats when a legacy daily state key is corrupted and archive is absent', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    localStorage.setItem('flashle_daily_state_v2', '{corrupt');
+    localStorage.setItem(
+      'flashle_stats_v1',
+      JSON.stringify({
+        ...INITIAL_STATS,
+        gamesPlayed: 10,
+        gamesWon: 10,
+        currentStreak: 10,
+        maxStreak: 10,
+        lastCompletedDate: '2026-12-25',
+      })
+    );
+
+    expect(detectYesterdayPlayedWin('2026-12-26')).toBe(true);
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('returns false safely on invalid date strings without throwing', () => {
+    expect(detectYesterdayPlayedWin('not-a-date')).toBe(false);
+  });
+
+  it('falls back to INITIAL_STATS when stored stats JSON is null or a non-object primitive', () => {
+    localStorage.setItem('flashle_stats_v1', 'null');
+    expect(loadStats()).toEqual(INITIAL_STATS);
+
+    localStorage.setItem('flashle_stats_v1', '123');
+    expect(loadStats()).toEqual(INITIAL_STATS);
   });
 });
