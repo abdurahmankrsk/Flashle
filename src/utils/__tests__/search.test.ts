@@ -3,16 +3,22 @@ import { CHARACTERS } from '../../data/characters';
 import { cleanText, compactText, searchCharacters } from '../search';
 
 describe('Character Search Normalization & Multi-Token Matching', () => {
-  it('finds Ramsey Deacon (Kilg%re) when searching "kilgore" or "kilg%re"', () => {
+  it('finds Kilg%re (Ramsey Deacon) when searching "kilgore", "kilg%re", or "ramsey deacon"', () => {
     const byPlainSpelling = searchCharacters(CHARACTERS, 'kilgore');
     expect(byPlainSpelling.length).toBeGreaterThan(0);
     expect(byPlainSpelling[0].character.id).toBe('kilgore');
+    expect(byPlainSpelling[0].character.name).toBe('Kilg%re');
     expect(byPlainSpelling[0].score).toBe(100);
-    expect(byPlainSpelling[0].matchedAlias).toBe('Kilg%re');
+    expect(byPlainSpelling[0].matchedAlias).toBeUndefined();
 
     const byStylizedSpelling = searchCharacters(CHARACTERS, 'kilg%re');
     expect(byStylizedSpelling.length).toBeGreaterThan(0);
     expect(byStylizedSpelling[0].character.id).toBe('kilgore');
+
+    const byCivilianName = searchCharacters(CHARACTERS, 'ramsey deacon');
+    expect(byCivilianName.length).toBeGreaterThan(0);
+    expect(byCivilianName[0].character.id).toBe('kilgore');
+    expect(byCivilianName[0].matchedAlias).toBe('Ramsey Deacon');
   });
 
   it('does not turn standalone "%" punctuation into the letter "o"', () => {
@@ -47,5 +53,38 @@ describe('Character Search Normalization & Multi-Token Matching', () => {
     expect(drLightEarth2.length).toBeGreaterThan(0);
     expect(drLightEarth2[0].character.id).toBe('dr-light-earth-2');
     expect(drLightEarth2[0].matchedAlias).toBe('Linda Park of Earth-2');
+  });
+
+  it('ranks leading-"The" primary names first and avoids redundant matchedAlias overrides', () => {
+    const flash = searchCharacters(CHARACTERS, 'flash');
+    expect(flash[0].character.id).toBe('barry-allen');
+    expect(flash[0].character.name).toBe('The Flash');
+    expect(flash[0].matchedAlias).toBeUndefined();
+
+    const atom = searchCharacters(CHARACTERS, 'atom');
+    expect(atom[0].character.id).toBe('ray-palmer');
+    expect(atom[0].character.name).toBe('The Atom');
+    expect(atom[0].matchedAlias).toBeUndefined();
+
+    const redDeath = searchCharacters(CHARACTERS, 'red death');
+    expect(redDeath[0].character.id).toBe('red-death');
+    expect(redDeath[0].matchedAlias).toBeUndefined();
+    expect(redDeath[0].character.aliases[0]).toBe('Ryan Wilder');
+
+    const jay = searchCharacters(CHARACTERS, 'jay garrick');
+    expect(jay[0].character.id).toBe('jay-garrick');
+    expect(jay[0].matchedAlias).toBeUndefined();
+    expect(jay[1].character.id).toBe('hunter-zolomon');
+    expect(jay[1].matchedAlias).toBe('Jay Garrick');
+
+    const oliver = searchCharacters(CHARACTERS, 'oliver queen');
+    expect(oliver[0].character.id).toBe('oliver-queen');
+    expect(oliver[0].character.name).toBe('Green Arrow');
+    expect(oliver[0].matchedAlias).toBe('Oliver Queen');
+
+    const drLight = searchCharacters(CHARACTERS, 'dr light');
+    expect(drLight[0].character.id).toBe('dr-light-earth-2');
+    expect(drLight[0].matchedAlias).toBeUndefined();
+    expect(drLight[0].character.aliases[0]).toBe('Linda Park of Earth-2');
   });
 });

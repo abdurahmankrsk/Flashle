@@ -72,10 +72,61 @@ describe('Flash Character Database', () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(100);
   });
 
-  it('has unique IDs for every character', () => {
+  it('has unique IDs and unique display names for every character', () => {
     const ids = CHARACTERS.map((c) => c.id);
-    const uniqueIds = new Set(ids);
-    expect(uniqueIds.size).toBe(ids.length);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const names = CHARACTERS.map((c) => c.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('uses each character’s most well-known name as primary and civilian/secondary name first in aliases', () => {
+    const byId = (id: string) => CHARACTERS.find((c) => c.id === id);
+
+    expect(byId('barry-allen')?.name).toBe('The Flash');
+    expect(byId('barry-allen')?.aliases[0]).toBe('Barry Allen');
+
+    expect(byId('oliver-queen')?.name).toBe('Green Arrow');
+    expect(byId('oliver-queen')?.aliases[0]).toBe('Oliver Queen');
+
+    expect(byId('joe-west')?.name).toBe('Joe West');
+    expect(byId('joe-west')?.aliases[0]).toBe('Detective West');
+
+    expect(byId('jay-garrick')?.name).toBe('Jay Garrick');
+    expect(byId('jay-garrick')?.aliases[0]).toBe('The Flash of Earth-3');
+
+    expect(byId('wally-west')?.name).toBe('Kid Flash');
+    expect(byId('wally-west')?.aliases[0]).toBe('Wally West');
+
+    expect(byId('cisco-ramon')?.name).toBe('Cisco Ramon');
+    expect(byId('cisco-ramon')?.aliases[0]).toBe('Vibe');
+
+    expect(byId('ralph-dibny')?.name).toBe('Ralph Dibny');
+    expect(byId('ralph-dibny')?.aliases[0]).toBe('Elongated Man');
+
+    expect(byId('jesse-wells')?.name).toBe('Jesse Quick');
+    expect(byId('jesse-wells')?.aliases[0]).toBe('Jesse Wells');
+
+    expect(byId('nora-west-allen')?.name).toBe('XS');
+    expect(byId('nora-west-allen')?.aliases[0]).toBe('Nora West-Allen');
+
+    expect(byId('bart-allen')?.name).toBe('Impulse');
+    expect(byId('bart-allen')?.aliases[0]).toBe('Bart Allen');
+
+    expect(byId('ray-palmer')?.name).toBe('The Atom');
+    expect(byId('ray-palmer')?.aliases[0]).toBe('Ray Palmer');
+
+    expect(byId('eva-mcculloch')?.name).toBe('Mirror Monarch');
+    expect(byId('eva-mcculloch')?.aliases[0]).toBe('Eva McCulloch');
+
+    expect(byId('mark-blaine')?.name).toBe('Chillblaine');
+    expect(byId('mark-blaine')?.aliases[0]).toBe('Mark Blaine');
+
+    expect(byId('lisa-snart')?.name).toBe('Lisa Snart');
+    expect(byId('lisa-snart')?.aliases[0]).toBe('Golden Glider');
+
+    expect(byId('julian-albert')?.name).toBe('Julian Albert');
+    expect(byId('julian-albert')?.aliases[0]).toBe('Doctor Alchemy');
   });
 
   it('has valid seasons (between 1 and 9) for all characters', () => {
@@ -786,8 +837,8 @@ describe('Kristen Kramer Character Specification', () => {
     it('includes Red Death as a Season 9 speedster villain from Multiverse', () => {
       const redDeath = CHARACTERS.find((c) => c.id === 'red-death');
       expect(redDeath).toBeDefined();
-      expect(redDeath?.name).toBe('Ryan Wilder');
-      expect(redDeath?.aliases).toContain('Red Death');
+      expect(redDeath?.name).toBe('Red Death');
+      expect(redDeath?.aliases[0]).toBe('Ryan Wilder');
       expect(redDeath?.actor).toBe('Javicia Leslie');
       expect(redDeath?.speedster).toBe(true);
       expect(redDeath?.power).toBe('Super Speed');
@@ -823,22 +874,27 @@ describe('Kristen Kramer Character Specification', () => {
   describe('Eobard Thawne (Reverse-Flash) Character Specification & Search', () => {
     const thawne = CHARACTERS.find((c) => c.id === 'eobard-thawne');
 
-    it('identifies Eobard Thawne as Reverse-Flash and not Professor Zoom', () => {
+    it('identifies Reverse-Flash with Eobard Thawne as primary subtitle and not Professor Zoom', () => {
       expect(thawne).toBeDefined();
-      expect(thawne?.name).toBe('Eobard Thawne');
-      expect(thawne?.aliases).toContain('Reverse-Flash');
+      expect(thawne?.name).toBe('Reverse-Flash');
+      expect(thawne?.aliases[0]).toBe('Eobard Thawne');
       expect(thawne?.aliases).not.toContain('Professor Zoom');
     });
 
-    it('finds Eobard Thawne when searching "reverse flash" or "reverse-flash"', () => {
+    it('finds Reverse-Flash when searching "reverse flash", "reverse-flash", or "eobard thawne"', () => {
       const resultsSpaced = searchCharacters(CHARACTERS, 'reverse flash');
       expect(resultsSpaced.length).toBeGreaterThan(0);
       expect(resultsSpaced[0].character.id).toBe('eobard-thawne');
-      expect(resultsSpaced[0].matchedAlias).toBe('Reverse-Flash');
+      expect(resultsSpaced[0].matchedAlias).toBeUndefined();
 
       const resultsHyphen = searchCharacters(CHARACTERS, 'reverse-flash');
       expect(resultsHyphen.length).toBeGreaterThan(0);
       expect(resultsHyphen[0].character.id).toBe('eobard-thawne');
+
+      const resultsCivilian = searchCharacters(CHARACTERS, 'eobard thawne');
+      expect(resultsCivilian.length).toBeGreaterThan(0);
+      expect(resultsCivilian[0].character.id).toBe('eobard-thawne');
+      expect(resultsCivilian[0].matchedAlias).toBe('Eobard Thawne');
     });
 
     it('does not return Eobard Thawne under "Professor Zoom" when searching "zoom"', () => {
@@ -876,10 +932,10 @@ describe('Kristen Kramer Character Specification', () => {
   describe('Clark Kent (Superman) Character Specification & Search', () => {
     const clark = CHARACTERS.find((c) => c.id === 'clark-kent');
 
-    it('includes Clark Kent as a Kryptonian hero from Earth-38', () => {
+    it('includes Superman (Clark Kent) as a Kryptonian hero from Earth-38', () => {
       expect(clark).toBeDefined();
-      expect(clark?.name).toBe('Clark Kent');
-      expect(clark?.aliases).toContain('Superman');
+      expect(clark?.name).toBe('Superman');
+      expect(clark?.aliases[0]).toBe('Clark Kent');
       expect(clark?.aliases).toContain('Man of Steel');
       expect(clark?.actor).toBe('Tyler Hoechlin');
       expect(clark?.species).toBe('Kryptonian');
@@ -895,19 +951,21 @@ describe('Kristen Kramer Character Specification', () => {
       expect(clark?.difficulty).toBe('Medium');
     });
 
-    it('finds Clark Kent when searching "superman", "clark", or "man of steel"', () => {
+    it('finds Superman when searching "superman", "clark", or "man of steel"', () => {
       const byHeroName = searchCharacters(CHARACTERS, 'superman');
       expect(byHeroName.length).toBeGreaterThan(0);
       expect(byHeroName[0].character.id).toBe('clark-kent');
-      expect(byHeroName[0].matchedAlias).toBe('Superman');
+      expect(byHeroName[0].matchedAlias).toBeUndefined();
 
       const byCivilianName = searchCharacters(CHARACTERS, 'clark');
       expect(byCivilianName.length).toBeGreaterThan(0);
       expect(byCivilianName[0].character.id).toBe('clark-kent');
+      expect(byCivilianName[0].matchedAlias).toBe('Clark Kent');
 
       const byManOfSteel = searchCharacters(CHARACTERS, 'man of steel');
       expect(byManOfSteel.length).toBeGreaterThan(0);
       expect(byManOfSteel[0].character.id).toBe('clark-kent');
+      expect(byManOfSteel[0].matchedAlias).toBe('Man of Steel');
     });
   });
 
@@ -947,10 +1005,10 @@ describe('Kristen Kramer Character Specification', () => {
   describe('Thomas Snow (Icicle) Character Specification & Search', () => {
     const thomas = CHARACTERS.find((c) => c.id === 'thomas-snow');
 
-    it('includes Thomas Snow with accurate Cryokinesis and Villain attributes', () => {
+    it('includes Icicle (Thomas Snow) with accurate Cryokinesis and Villain attributes', () => {
       expect(thomas).toBeDefined();
-      expect(thomas?.name).toBe('Thomas Snow');
-      expect(thomas?.aliases).toContain('Icicle');
+      expect(thomas?.name).toBe('Icicle');
+      expect(thomas?.aliases[0]).toBe('Thomas Snow');
       expect(thomas?.aliases).toContain('Dr. Snow');
       expect(thomas?.actor).toBe('Kyle Secor');
       expect(thomas?.species).toBe('Metahuman');
@@ -964,15 +1022,16 @@ describe('Kristen Kramer Character Specification', () => {
       expect(thomas?.difficulty).toBe('Hard');
     });
 
-    it('finds Thomas Snow when searching "icicle" or "thomas snow"', () => {
-      const byAlias = searchCharacters(CHARACTERS, 'icicle');
-      expect(byAlias.length).toBeGreaterThan(0);
-      expect(byAlias[0].character.id).toBe('thomas-snow');
-      expect(byAlias[0].matchedAlias).toBe('Icicle');
+    it('finds Icicle when searching "icicle" or "thomas snow"', () => {
+      const byHeroName = searchCharacters(CHARACTERS, 'icicle');
+      expect(byHeroName.length).toBeGreaterThan(0);
+      expect(byHeroName[0].character.id).toBe('thomas-snow');
+      expect(byHeroName[0].matchedAlias).toBeUndefined();
 
       const byFullName = searchCharacters(CHARACTERS, 'thomas snow');
       expect(byFullName.length).toBeGreaterThan(0);
       expect(byFullName[0].character.id).toBe('thomas-snow');
+      expect(byFullName[0].matchedAlias).toBe('Thomas Snow');
     });
   });
 
@@ -1005,22 +1064,23 @@ describe('Kristen Kramer Character Specification', () => {
       expect(byLastName[0].character.id).toBe('tracy-brand');
     });
 
-    it('finds Sara Lance when searching "sara", "white canary", or "canary"', () => {
+    it('finds White Canary (Sara Lance) when searching "sara", "white canary", or "canary"', () => {
       const byHeroName = searchCharacters(CHARACTERS, 'white canary');
       expect(byHeroName.length).toBeGreaterThan(0);
       expect(byHeroName[0].character.id).toBe('sara-lance');
-      expect(byHeroName[0].matchedAlias).toBe('White Canary');
+      expect(byHeroName[0].matchedAlias).toBeUndefined();
 
       const byFirstName = searchCharacters(CHARACTERS, 'sara');
       expect(byFirstName.length).toBeGreaterThan(0);
       expect(byFirstName[0].character.id).toBe('sara-lance');
+      expect(byFirstName[0].matchedAlias).toBe('Sara Lance');
     });
 
-    it('includes Sara Lance with accurate Legends and League attributes', () => {
+    it('includes White Canary (Sara Lance) with accurate Legends and League attributes', () => {
       const sara = CHARACTERS.find((c) => c.id === 'sara-lance');
       expect(sara).toBeDefined();
-      expect(sara?.name).toBe('Sara Lance');
-      expect(sara?.aliases).toContain('White Canary');
+      expect(sara?.name).toBe('White Canary');
+      expect(sara?.aliases[0]).toBe('Sara Lance');
       expect(sara?.aliases).toContain('The Canary');
       expect(sara?.actor).toBe('Caity Lotz');
       expect(sara?.species).toBe('Human');
@@ -1035,22 +1095,23 @@ describe('Kristen Kramer Character Specification', () => {
       expect(sara?.difficulty).toBe('Medium');
     });
 
-    it('finds Jefferson Pierce when searching "black lightning" or "pierce"', () => {
+    it('finds Black Lightning (Jefferson Pierce) when searching "black lightning" or "pierce"', () => {
       const byHeroName = searchCharacters(CHARACTERS, 'black lightning');
       expect(byHeroName.length).toBeGreaterThan(0);
       expect(byHeroName[0].character.id).toBe('jefferson-pierce');
-      expect(byHeroName[0].matchedAlias).toBe('Black Lightning');
+      expect(byHeroName[0].matchedAlias).toBeUndefined();
 
       const byLastName = searchCharacters(CHARACTERS, 'pierce');
       expect(byLastName.length).toBeGreaterThan(0);
       expect(byLastName[0].character.id).toBe('jefferson-pierce');
+      expect(byLastName[0].matchedAlias).toBe('Jefferson Pierce');
     });
 
-    it('includes Jefferson Pierce with accurate Electrokinesis and Justice League attributes', () => {
+    it('includes Black Lightning (Jefferson Pierce) with accurate Electrokinesis and Justice League attributes', () => {
       const jeff = CHARACTERS.find((c) => c.id === 'jefferson-pierce');
       expect(jeff).toBeDefined();
-      expect(jeff?.name).toBe('Jefferson Pierce');
-      expect(jeff?.aliases).toContain('Black Lightning');
+      expect(jeff?.name).toBe('Black Lightning');
+      expect(jeff?.aliases[0]).toBe('Jefferson Pierce');
       expect(jeff?.actor).toBe('Cress Williams');
       expect(jeff?.species).toBe('Metahuman');
       expect(jeff?.alignment).toBe('Hero');
