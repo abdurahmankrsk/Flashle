@@ -35,10 +35,11 @@ import {
 } from './game/storage';
 import type { PlayerStats, DailyGameState } from './game/storage';
 import {
-  verifyStreakToken,
+  parseStreakTokenFromSearch,
   markTokenAsUsed,
   generateStreakLink,
 } from './utils/streakToken';
+import type { ParsedStreakToken } from './utils/streakToken';
 import {
   trackPageView,
   trackPuzzleStart,
@@ -49,35 +50,9 @@ import { Calendar, RefreshCw, Sparkles } from 'lucide-react';
 
 const MAX_GUESSES = 8;
 
-interface ParsedStreakToken {
-  valid: boolean;
-  streak: number;
-  hasWin: boolean;
-  sig: string;
-  reason?: 'expired' | 'invalid_signature' | 'already_used';
-}
-
 function parseUrlStreakToken(): ParsedStreakToken | null {
   if (typeof window === 'undefined') return null;
-  const params = new URLSearchParams(window.location.search);
-  const streakStr = params.get('streak');
-  const expStr = params.get('exp');
-  const sig = params.get('sig');
-  const hasWin = params.has('win') || params.get('win') === '1';
-
-  if (!streakStr || !expStr || !sig) return null;
-
-  const streakVal = parseInt(streakStr, 10);
-  const expVal = parseInt(expStr, 10);
-  if (isNaN(streakVal) || streakVal < 0 || isNaN(expVal)) return null;
-
-  const verification = verifyStreakToken(streakVal, expVal, hasWin, sig);
-  return {
-    streak: streakVal,
-    hasWin,
-    sig,
-    ...verification,
-  };
+  return parseStreakTokenFromSearch(window.location.search);
 }
 
 export const App: React.FC = () => {
@@ -198,6 +173,8 @@ export const App: React.FC = () => {
           return '⚠️ This restore link has expired.';
         } else if (token.reason === 'already_used') {
           return '⚠️ This restore link has already been used.';
+        } else if (token.reason === 'invalid_signature') {
+          return '⚠️ This restore link is invalid.';
         }
       }
     }
