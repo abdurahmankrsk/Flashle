@@ -31,23 +31,32 @@ export interface TokenVerificationResult {
   reason?: 'expired' | 'invalid_signature' | 'already_used';
 }
 
-export function isTokenAlreadyUsed(sig: string): boolean {
-  if (typeof localStorage === 'undefined') return false;
+export interface ParsedStreakToken extends TokenVerificationResult {
+  streak: number;
+  hasWin: boolean;
+  sig: string;
+}
+
+function readUsedTokens(): string[] {
+  if (typeof localStorage === 'undefined') return [];
   try {
     const raw = localStorage.getItem(USED_TOKENS_STORAGE_KEY);
-    if (!raw) return false;
-    const list = JSON.parse(raw) as string[];
-    return Array.isArray(list) && list.includes(sig);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+export function isTokenAlreadyUsed(sig: string): boolean {
+  return readUsedTokens().includes(sig);
 }
 
 export function markTokenAsUsed(sig: string): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    const raw = localStorage.getItem(USED_TOKENS_STORAGE_KEY);
-    const list = raw ? (JSON.parse(raw) as string[]) : [];
+    const list = readUsedTokens();
     if (!list.includes(sig)) {
       list.push(sig);
       localStorage.setItem(USED_TOKENS_STORAGE_KEY, JSON.stringify(list));
@@ -63,6 +72,10 @@ export function verifyStreakToken(
   win: boolean,
   sig: string
 ): TokenVerificationResult {
+  if (!Number.isInteger(streak) || streak < 0 || !Number.isFinite(exp)) {
+    return { valid: false, reason: 'invalid_signature' };
+  }
+
   const expectedSig = computeStreakSignature(streak, exp, win);
   if (sig !== expectedSig) {
     return { valid: false, reason: 'invalid_signature' };
@@ -77,6 +90,33 @@ export function verifyStreakToken(
   }
 
   return { valid: true };
+}
+
+export function parseStreakTokenFromSearch(search: string): ParsedStreakToken | null {
+  const params = new URLSearchParams(search);
+  const streakStr = params.get('streak');
+  const expStr = params.get('exp');
+  const sig = params.get('sig');
+
+  if (!streakStr || !expStr || !sig) return null;
+  if (!/^\d+$/.test(streakStr) || !/^\d+$/.test(expStr)) return null;
+
+  const winParam = params.get('win');
+  const hasWin = winParam === '' || winParam === '1' || winParam === 'true';
+
+  const streakVal = Number.parseInt(streakStr, 10);
+  const expVal = Number.parseInt(expStr, 10);
+  if (!Number.isSafeInteger(streakVal) || streakVal < 0 || !Number.isSafeInteger(expVal)) {
+    return null;
+  }
+
+  const verification = verifyStreakToken(streakVal, expVal, hasWin, sig);
+  return {
+    streak: streakVal,
+    hasWin,
+    sig,
+    ...verification,
+  };
 }
 
 export function generateStreakLink(
