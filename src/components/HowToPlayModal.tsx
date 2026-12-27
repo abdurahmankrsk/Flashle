@@ -95,7 +95,7 @@ export function HowToPlayModal({ isOpen, onClose }: HowToPlayModalProps) {
               </div>
               <span className="ml-auto shrink-0 text-xs font-bold text-slate-300 tabular-nums">Guess 1/8</span>
             </div>
-            <div role="table" aria-label="Wally West’s example clues">
+            <div role="table" aria-label={`${wally.name}’s example clues`}>
               <div role="row" className="mb-1 grid grid-cols-4 gap-1 text-center text-xs font-semibold text-slate-300 sm:gap-2">
                 {exampleClues.map(({ label }) => <div role="columnheader" key={label}>{label}</div>)}
               </div>
