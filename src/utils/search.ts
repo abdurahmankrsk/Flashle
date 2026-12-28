@@ -69,7 +69,11 @@ export function searchCharacters(
 
   const queryTokens = cleanQ.split(' ').filter(Boolean);
   const excludedSet = new Set(excludedIds);
-  const scored: (SearchMatch & { matchedPrimaryName: boolean })[] = [];
+  const scored: (SearchMatch & {
+    matchedPrimaryName: boolean;
+    aliasRank: number;
+    matchedTextLength: number;
+  })[] = [];
 
   for (const c of characters) {
     if (excludedSet.has(c.id)) continue;
@@ -161,25 +165,48 @@ export function searchCharacters(
 
     if (score > 0) {
       let matchedAlias: string | undefined;
+      let aliasRank = 4;
+      let matchedTextLength = cleanName.length;
 
       // Only surface a specific matched alias when the query didn't already match the main name,
       // so direct primary-name searches keep showing the character's default subtitle (aliases[0]).
       if (!matchedPrimaryName) {
-        matchedAlias = c.aliases.find((a) => {
-          const ca = cleanText(a);
-          const compA = compactText(a);
-          return ca.includes(cleanQ) || compA.includes(compactQ);
-        });
+        const aliasOnlyTokens =
+          queryTokens.length > 1
+            ? queryTokens.filter((token) => !nameWords.some((w) => w.startsWith(token)))
+            : [];
 
-        if (!matchedAlias && queryTokens.length > 1) {
-          const aliasOnlyTokens = queryTokens.filter(
-            (token) => !nameWords.some((w) => w.startsWith(token))
-          );
-          if (aliasOnlyTokens.length > 0) {
-            matchedAlias = c.aliases.find((a) => {
-              const aliasWords = cleanText(a).split(' ').filter(Boolean);
-              return aliasOnlyTokens.every((token) => aliasWords.some((w) => w.startsWith(token)));
-            });
+        for (let i = 0; i < c.aliases.length; i++) {
+          const ca = cleanAliases[i];
+          const compA = compactAliases[i];
+          const aliasWords = ca.split(' ').filter(Boolean);
+
+          const directMatch = ca.includes(cleanQ) || compA.includes(compactQ);
+          const tokenMatch =
+            !directMatch &&
+            aliasOnlyTokens.length > 0 &&
+            aliasOnlyTokens.every((token) => aliasWords.some((w) => w.startsWith(token)));
+
+          if (!directMatch && !tokenMatch) continue;
+
+          const startsAtFirstWord =
+            ca.startsWith(cleanQ) ||
+            compA.startsWith(compactQ) ||
+            (aliasWords.length > 0 && (aliasWords[0] === cleanQ || aliasWords[0] === compactQ));
+
+          // Prefer primary civilian/canonical subtitle (aliases[0]) and leading-word matches
+          // over secondary aliases or trailing-word matches (e.g. "barry" -> "Barry Allen" over "Time Remnant Barry").
+          const candidateRank = (i === 0 ? 0 : 2) + (startsAtFirstWord ? 0 : 1);
+          const candidateLen = ca.length;
+
+          if (
+            candidateRank < aliasRank ||
+            (candidateRank === aliasRank && candidateLen < matchedTextLength) ||
+            !matchedAlias
+          ) {
+            matchedAlias = c.aliases[i];
+            aliasRank = candidateRank;
+            matchedTextLength = candidateLen;
           }
         }
       }
@@ -189,6 +216,8 @@ export function searchCharacters(
         score,
         matchedAlias,
         matchedPrimaryName,
+        aliasRank,
+        matchedTextLength,
       });
     }
   }
@@ -198,6 +227,14 @@ export function searchCharacters(
       if (b.score !== a.score) return b.score - a.score;
       if (a.matchedPrimaryName !== b.matchedPrimaryName) {
         return a.matchedPrimaryName ? -1 : 1;
+      }
+      if (!a.matchedPrimaryName && !b.matchedPrimaryName) {
+        if (a.aliasRank !== b.aliasRank) {
+          return a.aliasRank - b.aliasRank;
+        }
+        if (a.matchedTextLength !== b.matchedTextLength) {
+          return a.matchedTextLength - b.matchedTextLength;
+        }
       }
       // Stable secondary sort: alphabetical by display name
       return a.character.name.localeCompare(b.character.name);

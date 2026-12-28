@@ -87,4 +87,25 @@ describe('Character Search Normalization & Multi-Token Matching', () => {
     expect(drLight[0].matchedAlias).toBeUndefined();
     expect(drLight[0].character.aliases[0]).toBe('Linda Park of Earth-2');
   });
+
+  it('ranks primary civilian-name and leading-word alias matches ahead of secondary or qualified variants', () => {
+    const barry = searchCharacters(CHARACTERS, 'barry');
+    expect(barry[0].character.id).toBe('barry-allen');
+    expect(barry[0].character.name).toBe('The Flash');
+    expect(barry[0].matchedAlias).toBe('Barry Allen');
+
+    const oliver = searchCharacters(CHARACTERS, 'oliver');
+    expect(oliver[0].character.id).toBe('oliver-queen');
+    expect(oliver[0].character.name).toBe('Green Arrow');
+    expect(oliver[0].matchedAlias).toBe('Oliver Queen');
+
+    const kara = searchCharacters(CHARACTERS, 'kara');
+    expect(kara[0].character.id).toBe('kara-danvers');
+    expect(kara[0].character.name).toBe('Supergirl');
+    expect(kara[0].matchedAlias).toBe('Kara Danvers');
+
+    const golden = searchCharacters(CHARACTERS, 'golden');
+    expect(golden[0].character.id).toBe('lisa-snart');
+    expect(golden[0].matchedAlias).toBe('Golden Glider');
+  });
 });
