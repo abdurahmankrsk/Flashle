@@ -1,5 +1,6 @@
 import type { Difficulty } from '../types/character';
 import { track as vercelTrack } from '@vercel/analytics';
+import { getTodayDateString } from '../game/daily';
 
 /**
  * Lightweight, privacy-conscious analytics client for Flashle.
@@ -26,12 +27,15 @@ declare global {
 
 // Local storage key to measure privacy-conscious returning visitor cohort
 const RETURNING_VISITOR_KEY = 'flashle_last_visit_date';
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Send an event to configured analytics provider (Vercel, Umami, Plausible, or Custom)
  */
 function sendEvent(eventName: string, eventData: Record<string, string | number | boolean> = {}): void {
   try {
+    let dispatchedToExternalTracker = false;
+
     // 1. Vercel Web Analytics
     if (typeof window !== 'undefined') {
       try {
@@ -43,18 +47,26 @@ function sendEvent(eventName: string, eventData: Record<string, string | number 
 
     // 2. Umami integration
     if (typeof window !== 'undefined' && window.umami && typeof window.umami.track === 'function') {
-      window.umami.track(eventName, eventData);
-      return;
+      try {
+        window.umami.track(eventName, eventData);
+        dispatchedToExternalTracker = true;
+      } catch {
+        // Ignore tracker failure so other configured providers still run
+      }
     }
 
     // 3. Plausible integration
     if (typeof window !== 'undefined' && typeof window.plausible === 'function') {
-      window.plausible(eventName, { props: eventData });
-      return;
+      try {
+        window.plausible(eventName, { props: eventData });
+        dispatchedToExternalTracker = true;
+      } catch {
+        // Ignore tracker failure
+      }
     }
 
     // 4. Optional dev console
-    if (import.meta.env.DEV) {
+    if (!dispatchedToExternalTracker && import.meta.env.DEV) {
       console.log(`[Analytics] ${eventName}`, eventData);
     }
   } catch {
@@ -64,21 +76,25 @@ function sendEvent(eventName: string, eventData: Record<string, string | number 
 
 /**
  * Track initial page view & privacy-safe return visitor retention cohort
+ * aligned to Flashle's Europe/Sarajevo puzzle day calendar.
  */
-export function trackPageView(): void {
+export function trackPageView(now: Date = new Date()): void {
   try {
     sendEvent('pageview');
 
-    // Check return rate without tracking identity
-    const today = new Date().toISOString().slice(0, 10);
+    // Align returning-visitor detection with Sarajevo puzzle days
+    const today = getTodayDateString(now);
     const lastVisit = localStorage.getItem(RETURNING_VISITOR_KEY);
 
-    if (lastVisit && lastVisit !== today) {
+    if (lastVisit && lastVisit !== today && ISO_DATE_PATTERN.test(lastVisit)) {
       const d1 = new Date(`${today}T00:00:00Z`).getTime();
       const d2 = new Date(`${lastVisit}T00:00:00Z`).getTime();
-      sendEvent('returning_visitor', {
-        daysSinceLastVisit: Math.max(1, Math.round((d1 - d2) / (1000 * 60 * 60 * 24))),
-      });
+      if (Number.isFinite(d1) && Number.isFinite(d2) && d1 > d2) {
+        const daysSinceLastVisit = Math.round((d1 - d2) / (1000 * 60 * 60 * 24));
+        if (daysSinceLastVisit >= 1) {
+          sendEvent('returning_visitor', { daysSinceLastVisit });
+        }
+      }
     }
 
     localStorage.setItem(RETURNING_VISITOR_KEY, today);
