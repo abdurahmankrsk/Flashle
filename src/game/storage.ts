@@ -22,8 +22,62 @@ const STORAGE_KEYS = {
   DAILY_STATE: 'flashle_daily_state_v3',
   STATS: 'flashle_stats_v1',
   SETTINGS: 'flashle_settings_v1',
+  SEEN_RULES: 'flashle_seen_rules',
   ARCHIVE_PREFIX: 'flashle_archive_',
 };
+
+function isValidGameStatus(status: unknown): status is DailyGameState['status'] {
+  return status === 'playing' || status === 'won' || status === 'lost';
+}
+
+function normalizeGameState(
+  raw: unknown,
+  expectedDate: string | null,
+  fallbackDayNumber: number
+): DailyGameState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Partial<DailyGameState>;
+  if (typeof candidate.date !== 'string' || !candidate.date) return null;
+  if (expectedDate !== null && candidate.date !== expectedDate) return null;
+  if (!Array.isArray(candidate.guesses) || !isValidGameStatus(candidate.status)) {
+    return null;
+  }
+
+  const normalized: DailyGameState = {
+    date: candidate.date,
+    dayNumber:
+      typeof candidate.dayNumber === 'number' && Number.isFinite(candidate.dayNumber)
+        ? candidate.dayNumber
+        : fallbackDayNumber,
+    guesses: candidate.guesses.filter((id): id is string => typeof id === 'string'),
+    status: candidate.status,
+  };
+
+  if (typeof candidate.completedAt === 'string') {
+    normalized.completedAt = candidate.completedAt;
+  }
+  if (candidate.completedIn === 'daily' || candidate.completedIn === 'archive') {
+    normalized.completedIn = candidate.completedIn;
+  }
+
+  return normalized;
+}
+
+export function hasSeenRules(): boolean {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEYS.SEEN_RULES));
+  } catch {
+    return false;
+  }
+}
+
+export function markRulesAsSeen(): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SEEN_RULES, 'true');
+  } catch {
+    // Ignore storage errors in restricted browsing contexts
+  }
+}
 
 export function clearDailyState(): void {
   try {
@@ -75,14 +129,16 @@ export function loadDailyState(currentDateString: string, dayNumber: number): Da
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.DAILY_STATE);
     if (raw) {
-      const parsed = JSON.parse(raw) as DailyGameState;
-      // If it's the same day, restore it
-      if (parsed.date === currentDateString) {
-        return parsed;
+      const parsed = JSON.parse(raw);
+      // If it's the same day and structurally valid, restore it
+      const sameDay = normalizeGameState(parsed, currentDateString, dayNumber);
+      if (sameDay) {
+        return sameDay;
       }
-      // If previous day was finished, preserve it in archive so history & streak detection never lose it
-      if (parsed.date && parsed.status && parsed.status !== 'playing') {
-        saveArchiveState(parsed);
+      // If previous day was finished and structurally valid, preserve it in archive
+      const previousDay = normalizeGameState(parsed, null, 0);
+      if (previousDay && previousDay.date !== currentDateString && previousDay.status !== 'playing') {
+        saveArchiveState(previousDay);
       }
     }
   } catch (e) {
@@ -113,9 +169,9 @@ export function loadArchiveState(dateString: string, dayNumber: number): DailyGa
   try {
     const raw = localStorage.getItem(`${STORAGE_KEYS.ARCHIVE_PREFIX}${dateString}`);
     if (raw) {
-      const parsed = JSON.parse(raw) as DailyGameState;
-      if (parsed.date === dateString) {
-        return parsed;
+      const normalized = normalizeGameState(JSON.parse(raw), dateString, dayNumber);
+      if (normalized) {
+        return normalized;
       }
     }
   } catch (e) {

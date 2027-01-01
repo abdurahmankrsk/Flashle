@@ -3,8 +3,12 @@ import {
   detectYesterdayPlayedWin,
   getActiveStreak,
   getAllStoredGameStates,
+  hasSeenRules,
   INITIAL_STATS,
+  loadArchiveState,
+  loadDailyState,
   loadStats,
+  markRulesAsSeen,
   recordGameResult,
   saveArchiveState,
   saveDailyState,
@@ -209,5 +213,74 @@ describe('detectYesterdayPlayedWin & loadStats fault isolation', () => {
 
     localStorage.setItem('flashle_stats_v1', '123');
     expect(loadStats()).toEqual(INITIAL_STATS);
+  });
+});
+
+describe('game state validation & rules storage safety', () => {
+  beforeEach(() => {
+    mockStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('falls back to a fresh playing state when stored daily state is null or missing valid guesses/status', () => {
+    localStorage.setItem('flashle_daily_state_v3', 'null');
+    expect(loadDailyState('2027-01-01', 86)).toEqual({
+      date: '2027-01-01',
+      dayNumber: 86,
+      guesses: [],
+      status: 'playing',
+    });
+
+    localStorage.setItem(
+      'flashle_daily_state_v3',
+      JSON.stringify({ date: '2027-01-01', dayNumber: 86, guesses: 'barry-allen', status: 'playing' })
+    );
+    expect(loadDailyState('2027-01-01', 86)).toEqual({
+      date: '2027-01-01',
+      dayNumber: 86,
+      guesses: [],
+      status: 'playing',
+    });
+
+    localStorage.setItem(
+      'flashle_daily_state_v3',
+      JSON.stringify({ date: '2027-01-01', dayNumber: 86, guesses: [], status: 'corrupted' })
+    );
+    expect(loadDailyState('2027-01-01', 86)).toEqual({
+      date: '2027-01-01',
+      dayNumber: 86,
+      guesses: [],
+      status: 'playing',
+    });
+  });
+
+  it('falls back to a fresh playing state when stored archive state has invalid shape', () => {
+    localStorage.setItem(
+      'flashle_archive_2026-12-31',
+      JSON.stringify({ date: '2026-12-31', dayNumber: 85, status: 'won' })
+    );
+    expect(loadArchiveState('2026-12-31', 85)).toEqual({
+      date: '2026-12-31',
+      dayNumber: 85,
+      guesses: [],
+      status: 'playing',
+    });
+  });
+
+  it('persists and guards seen-rules storage even when localStorage throws', () => {
+    expect(hasSeenRules()).toBe(false);
+    markRulesAsSeen();
+    expect(hasSeenRules()).toBe(true);
+
+    vi.spyOn(mockStorage, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    vi.spyOn(mockStorage, 'setItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+
+    expect(() => hasSeenRules()).not.toThrow();
+    expect(hasSeenRules()).toBe(false);
+    expect(() => markRulesAsSeen()).not.toThrow();
   });
 });
