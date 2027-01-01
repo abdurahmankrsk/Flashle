@@ -32,6 +32,8 @@ import {
   getActiveStreak,
   recordGameResult,
   restoreStreak,
+  hasSeenRules,
+  markRulesAsSeen,
 } from './game/storage';
 import type { PlayerStats, DailyGameState } from './game/storage';
 import {
@@ -151,7 +153,7 @@ export const App: React.FC = () => {
 
   // Modals and UI state
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(() => {
-    return !localStorage.getItem('flashle_seen_rules');
+    return !hasSeenRules();
   });
   const [showStats, setShowStats] = useState<boolean>(false);
   const [showArchive, setShowArchive] = useState<boolean>(false);
@@ -335,7 +337,7 @@ export const App: React.FC = () => {
   // Handle closing How To Play
   const handleCloseHowToPlay = () => {
     setShowHowToPlay(false);
-    localStorage.setItem('flashle_seen_rules', 'true');
+    markRulesAsSeen();
   };
 
   // Switch modes
